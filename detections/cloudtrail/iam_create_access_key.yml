@@ -1,0 +1,30 @@
+# Detection-as-code, expressed in ECS (DESIGN.md section 3.1).
+# The rule engine translates `match` into an Elasticsearch query via ecs-map.yml,
+# so the same rule works over SOF-ELK data without referencing native fields.
+id: aws-iam-create-access-key
+name: IAM CreateAccessKey
+data_type: aws_cloudtrail
+severity: medium
+description: >
+  A long-lived IAM access key was created. Benign during provisioning, but a
+  common persistence step after credential compromise. Vantage fires this, then
+  the agent pivots on the actor and source IP through the governed query broker.
+
+match:
+  event.provider: iam.amazonaws.com
+  event.action: CreateAccessKey
+  event.outcome: success        # errorCode absent
+
+# Entities the agent is authorized to pivot on for alerts from this rule.
+# These seed the case scope the broker enforces.
+entities:
+  - { type: user, field: user.name }
+  - { type: ip, field: source.ip }
+  - { type: account, field: cloud.account.id }
+
+window: 15m
+
+references:
+  - https://docs.aws.amazon.com/IAM/latest/APIReference/API_CreateAccessKey.html
+mitre:
+  - T1098.001   # Account Manipulation: Additional Cloud Credentials

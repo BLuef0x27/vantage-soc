@@ -1,0 +1,16 @@
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Local env & secrets (never commit)
+.env
+.env.*
+*.key
+*.pem
+
+# Future implementation scaffolding
+node_modules/
+__pycache__/
+*.pyc

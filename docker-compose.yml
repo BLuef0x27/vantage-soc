@@ -1,0 +1,60 @@
+# Vantage v1 topology (DESIGN.md section 6), "VM-attached" shape.
+#
+# This compose brings up a dev Elasticsearch + Kibana (standing in for the
+# SOF-ELK data plane's storage/search) and the Vantage query broker. The AiSOC
+# decision plane runs from its own upstream compose and points at this
+# Elasticsearch; it is intentionally NOT vendored here (see note below).
+#
+#   docker compose up -d
+#   curl localhost:8080/healthz
+
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ES_VERSION:-8.14.3}
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false        # dev only; enable + TLS for real use
+      - ES_JAVA_OPTS=-Xms1g -Xmx1g
+    ports:
+      - "9200:9200"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200 >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:${ES_VERSION:-8.14.3}
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    ports:
+      - "5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  broker:
+    build:
+      context: .
+      dockerfile: broker/Dockerfile
+    environment:
+      ES_URL: http://elasticsearch:9200
+      ES_API_KEY: ${ES_API_KEY:-}
+      VANTAGE_MOCK: ${VANTAGE_MOCK:-0}
+      VANTAGE_AUDIT_LOG: /var/log/vantage/audit.jsonl
+      VANTAGE_DROP_FIELDS: ${VANTAGE_DROP_FIELDS:-}
+    volumes:
+      - vantage-audit:/var/log/vantage
+    ports:
+      - "8080:8080"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+# AiSOC (decision plane) is a separate upstream project - https://github.com/beenuar/AiSOC
+# Run its own compose and set its Elasticsearch endpoint to http://elasticsearch:9200,
+# and register the query broker (http://broker:8080/query_evidence) as the agent's
+# evidence tool. Vendoring it here would couple Vantage to its release cadence.
+
+volumes:
+  vantage-audit:

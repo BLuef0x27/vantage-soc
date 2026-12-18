@@ -1,0 +1,27 @@
+# ECS field contract for Vantage (see DESIGN.md section 4).
+#
+# Rules and the agent's query_evidence tool are written against ECS field
+# names. This file translates ECS -> SOF-ELK's native field names per data
+# type, so one project's detections fire against the other's data.
+#
+# A mapping is considered "covered" only when a fixture proves a known event
+# parses into the expected ECS shape (see broker/tests/). Unmapped fields are
+# surfaced by the broker, never silently dropped.
+
+aws_cloudtrail:
+  # SOF-ELK index pattern that holds this data type (illustrative).
+  index: "aws-*"
+  # Native field that carries the event timestamp, used for time-window scoping.
+  timestamp: "@timestamp"
+  fields:
+    source.ip:            sourceIPAddress
+    user.name:            userIdentity.userName
+    user.id:              userIdentity.principalId
+    user.roles:           userIdentity.sessionContext.sessionIssuer.userName
+    event.action:         eventName
+    event.provider:       eventSource
+    event.outcome:        errorCode          # absent => success; present => failure
+    cloud.provider:       "@metadata.cloud"  # constant 'aws' for this type
+    cloud.account.id:     recipientAccountId
+    cloud.region:         awsRegion
+    user_agent.original:  userAgent

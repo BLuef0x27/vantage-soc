@@ -1,0 +1,35 @@
+[
+  {
+    "@timestamp": "2026-12-18T14:05:22Z",
+    "eventSource": "iam.amazonaws.com",
+    "eventName": "CreateAccessKey",
+    "awsRegion": "us-east-1",
+    "sourceIPAddress": "203.0.113.42",
+    "recipientAccountId": "111122223333",
+    "userIdentity": { "userName": "svc-deploy", "principalId": "AIDAEXAMPLE123" },
+    "userAgent": "aws-cli/2.15 Python/3.12 token=AKIAIOSFODNN7EXAMPLE",
+    "errorCode": null
+  },
+  {
+    "@timestamp": "2026-12-18T14:06:10Z",
+    "eventSource": "signin.amazonaws.com",
+    "eventName": "ConsoleLogin",
+    "awsRegion": "us-east-1",
+    "sourceIPAddress": "203.0.113.42",
+    "recipientAccountId": "111122223333",
+    "userIdentity": { "userName": "svc-deploy", "principalId": "AIDAEXAMPLE123" },
+    "userAgent": "Mozilla/5.0",
+    "errorCode": null
+  },
+  {
+    "@timestamp": "2026-12-18T09:00:00Z",
+    "eventSource": "s3.amazonaws.com",
+    "eventName": "GetObject",
+    "awsRegion": "us-west-2",
+    "sourceIPAddress": "198.51.100.7",
+    "recipientAccountId": "111122223333",
+    "userIdentity": { "userName": "analyst", "principalId": "AIDAEXAMPLE999" },
+    "userAgent": "aws-sdk-go",
+    "errorCode": null
+  }
+]
