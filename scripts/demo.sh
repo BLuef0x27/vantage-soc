@@ -50,7 +50,7 @@ RESP=$(curl -sS -X POST "$B/query_evidence" -H 'content-type: application/json' 
   "window":{"start":"2026-12-18T14:00:00","end":"2026-12-18T15:00:00"}
 }')
 echo "$RESP" | python3 -m json.tool
-echo "$RESP" | grep -q '"count": 2' || die "expected 2 events"
+echo "$RESP" | grep -qE '"count":[[:space:]]*2' || die "expected 2 events"
 echo "$RESP" | grep -q 'AKIAIOSFODNN7EXAMPLE' && die "secret leaked into agent context!"
 ok "2 events returned; embedded AWS key redacted before the model"
 
