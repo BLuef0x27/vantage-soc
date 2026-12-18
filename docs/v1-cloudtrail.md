@@ -60,8 +60,13 @@ curl -sX POST localhost:8080/query_evidence -H 'content-type: application/json' 
 An out-of-scope entity, a widened time window, or an unlisted index is rejected with
 `403` — in code, before any query runs.
 
+## Security eval
+
+The broker boundary is tested against a prompt-injection corpus — see
+[security-eval.md](security-eval.md). `VANTAGE_MOCK=1 pytest -q` runs it alongside the
+unit and end-to-end tests.
+
 ## Not yet wired (tracked in DESIGN.md section 8)
 
 - M1 attaching a real SOF-ELK VM / ingesting live CloudTrail.
 - M4 registering `query_evidence` as the AiSOC agent's tool.
-- M6 the prompt-injection test corpus and the eval harness.

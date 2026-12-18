@@ -27,6 +27,7 @@ between evidence and model treated as a first-class design concern, not an after
 |---|---|
 | **[DESIGN.md](DESIGN.md)** | The full design: architecture + diagrams, the ECS mapping seam, the LLM trust boundary & threat model, the agent investigation loop, deployment topology, a scoped v1, an evaluation plan, and open questions. |
 | [docs/v1-cloudtrail.md](docs/v1-cloudtrail.md) | v1 walkthrough — the CloudTrail flow end to end, and how to run it. |
+| [docs/security-eval.md](docs/security-eval.md) | Prompt-injection corpus + the per-payload invariants proving the broker boundary holds. |
 | [broker/](broker/) | The query broker: the governed seam the agent calls. Scope enforcement, deterministic redaction, ECS translation, audit log, tests. |
 | [mappings/ecs-map.yml](mappings/ecs-map.yml) | The ECS ⇄ SOF-ELK field contract. |
 | [detections/](detections/) | Detection-as-code rules, expressed in ECS. |
