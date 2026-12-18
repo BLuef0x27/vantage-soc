@@ -16,11 +16,13 @@ Run (stdio, the usual MCP transport):
 """
 from __future__ import annotations
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from agent import vantage_client
 
-mcp = FastMCP("vantage")
+# MCP SDK v2 renamed FastMCP -> MCPServer. `name` is positional; everything else
+# (version, title, ...) is keyword-only. The @mcp.tool() decorator is unchanged.
+mcp = MCPServer("vantage", version="0.1")
 
 
 @mcp.tool()
@@ -67,7 +69,7 @@ def recall_memory(entity_type: str, entity_value: str):
 
 
 def main() -> None:
-    mcp.run()
+    mcp.run(transport="stdio")
 
 
 if __name__ == "__main__":

@@ -30,5 +30,16 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r mcp_server/requirements.txt
-      - name: Import MCP server (validates FastMCP wiring)
+      - name: Import MCP server (validates MCPServer wiring)
         run: python -c "import mcp_server.server as s; assert s.mcp is not None; print('mcp server imports ok')"
+
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r broker/requirements.txt
+      - name: End-to-end demo (mock mode, self-verifying)
+        run: ./scripts/demo.sh

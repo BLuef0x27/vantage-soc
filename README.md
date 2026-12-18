@@ -91,9 +91,29 @@ The design is complete; the v1 scaffold makes the three seams concrete and teste
 cd broker && pip install -r requirements.txt && VANTAGE_MOCK=1 pytest -q
 ```
 
-The query broker, ECS contract, detection-as-code, a prompt-injection security eval, and
-the AiSOC agent-tool wiring are all in and tested. What remains is attaching a live SOF-ELK
-VM and the analyst feedback loop — tracked in [DESIGN.md](DESIGN.md) section 8.
+The query broker, ECS contract, detection-as-code, a prompt-injection security eval, the
+AiSOC agent-tool wiring, the analyst feedback loop + Kibana deep link, and an MCP server are
+all in and tested. What remains is attaching a live SOF-ELK VM — tracked in
+[DESIGN.md](DESIGN.md) section 8.
+
+## Demo
+
+[`scripts/demo.sh`](scripts/demo.sh) walks one CloudTrail alert through the whole flow in
+mock mode (no Elasticsearch) and asserts the security invariants at each step — it runs in
+CI as a self-verifying integration test:
+
+```bash
+pip install -r broker/requirements.txt
+./scripts/demo.sh
+```
+
+```
+1) orchestrator opens a case (scope seeded from the firing rule)
+2) agent pivots via query_evidence        → 2 events, embedded AWS key redacted
+3) an out-of-scope pivot                   → denied 403, in code
+4) analyst dispositions the case           → recorded + recalled from memory
+5) deep link into the raw SOF-ELK view     → scoped Kibana URL
+```
 
 ## Why this is interesting (for a reviewer)
 
