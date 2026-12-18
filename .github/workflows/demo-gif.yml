@@ -21,7 +21,7 @@ jobs:
       - name: Install broker deps (so the demo can run)
         run: pip install -r broker/requirements.txt
       - name: Record the demo GIF
-        uses: charmbracelet/vhs-action@v2
+        uses: charmbracelet/vhs-action@v3
         with:
           path: docs/demo.tape
       - name: Commit docs/demo.gif if it changed
