@@ -5,20 +5,20 @@ Runs the broker in-process via httpx's ASGI transport - no network, no ES
 redacted evidence, and that denials come back as structured errors the model
 can read but cannot route around.
 """
-import httpx
+from fastapi.testclient import TestClient
 
 from agent.vantage_client import open_case, query_evidence
 
 _WINDOW = {"start": "2026-12-18T14:00:00", "end": "2026-12-18T15:00:00"}
 
 
-def _client() -> httpx.Client:
+def _client() -> TestClient:
     from app.main import app
 
-    return httpx.Client(transport=httpx.ASGITransport(app=app), base_url="http://broker")
+    return TestClient(app)
 
 
-def _seed(c: httpx.Client) -> None:
+def _seed(c: TestClient) -> None:
     open_case(
         case_id="A1",
         entities=[{"type": "ip", "value": "203.0.113.42"}],
