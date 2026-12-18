@@ -110,6 +110,11 @@ pip install -r broker/requirements.txt
 ./scripts/demo.sh
 ```
 
+![Vantage end-to-end demo](docs/demo.gif)
+
+<sub>Recording regenerates deterministically with [VHS](https://github.com/charmbracelet/vhs):
+`vhs docs/demo.tape` (see [docs/demo.tape](docs/demo.tape)).</sub>
+
 ```
 1) orchestrator opens a case (scope seeded from the firing rule)
 2) agent pivots via query_evidence        → 2 events, embedded AWS key redacted
