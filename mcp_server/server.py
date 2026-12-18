@@ -16,8 +16,6 @@ Run (stdio, the usual MCP transport):
 """
 from __future__ import annotations
 
-from typing import Any
-
 from mcp.server.fastmcp import FastMCP
 
 from agent import vantage_client
@@ -34,7 +32,7 @@ def query_evidence(
     start: str,
     end: str,
     size: int = 50,
-) -> dict[str, Any]:
+):
     """Pull normalized, redacted forensic evidence from the SOF-ELK evidence lake
     for the CURRENT case only. Read-only. The Vantage broker enforces the case's
     scope and strips secrets before returning anything; you cannot reach data
@@ -60,7 +58,7 @@ def query_evidence(
 
 
 @mcp.tool()
-def recall_memory(entity_type: str, entity_value: str) -> list[dict[str, Any]]:
+def recall_memory(entity_type: str, entity_value: str):
     """Recall prior analyst verdicts for an entity (institutional memory):
     how this IP / user / account / domain was judged in earlier cases
     (true_positive, false_positive, benign, escalate). Read-only.
