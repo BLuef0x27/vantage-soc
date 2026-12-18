@@ -18,8 +18,53 @@ is the contract between them. Put the AI analyst *on top of* the forensic lake a
 it a governed, read-only tool to pivot through that evidence — with the trust boundary
 between evidence and model treated as a first-class design concern, not an afterthought.
 
-> **Status:** Design / reference architecture. This repository is the design doc and a
-> v1 scope, not yet an implementation. "Vantage" is a working codename — rename freely.
+> **Status:** Design + tested v1 scaffold (CI-green). The three seams — scope, redaction,
+> ECS translation — are implemented and tested, and the agent tool is wired; it is not yet
+> attached to a live SOC. "Vantage" is a working codename — rename freely.
+
+## Architecture
+
+SOF-ELK normalizes logs into Elasticsearch (the data plane). AiSOC's rules run as scheduled
+queries over that store; when one fires, its agent investigates — but **every pivot goes
+through the Vantage query broker**, which enforces the case's scope in code, redacts secrets,
+and audits each call before any evidence reaches the model. The analyst dispositions the
+verdict, which feeds institutional memory. Elasticsearch is the contract; the broker is the
+trust boundary.
+
+```mermaid
+flowchart TB
+    subgraph SRC[Sources]
+        A[Cloud / network / host logs<br/>CloudTrail, NetFlow, passive DNS, EDR]
+    end
+
+    subgraph DP[SOF-ELK data plane · evidence lake]
+        LS[Logstash parsers] --> ES[(Elasticsearch<br/>normalized indices)] --> KB[Kibana<br/>human hunt view]
+    end
+
+    subgraph GOV[Trust boundary · Vantage query broker]
+        MAP[ECS field contract]
+        SCOPE[Scope enforced in code]
+        RED[Deterministic redaction]
+    end
+
+    subgraph DEC[AiSOC decision plane · AI analyst]
+        RULES[Rule engine<br/>scheduled ES queries] --> AGENT[LLM triage agent<br/>replayable reasoning] --> UI[Case / verdict UI]
+        MEM[Institutional memory] <--> AGENT
+    end
+
+    H[Analyst]
+
+    A --> LS
+    ES --> MAP --> RULES
+    AGENT -->|query_evidence| SCOPE
+    SCOPE --> RED --> ES
+    UI <--> H
+    H -->|TP / FP / benign / escalate| MEM
+    UI -. deep link scoped to entity + time .-> KB
+```
+
+Full detail, including the agent investigation loop and threat model, is in
+[DESIGN.md](DESIGN.md).
 
 ## Repository map
 
@@ -45,8 +90,9 @@ The design is complete; the v1 scaffold makes the three seams concrete and teste
 cd broker && pip install -r requirements.txt && VANTAGE_MOCK=1 pytest -q
 ```
 
-It is a reference implementation of the seams, not yet a live SOC — the SOF-ELK VM
-attach and the AiSOC agent tool registration are tracked in [DESIGN.md](DESIGN.md) section 8.
+The query broker, ECS contract, detection-as-code, a prompt-injection security eval, and
+the AiSOC agent-tool wiring are all in and tested. What remains is attaching a live SOF-ELK
+VM and the analyst feedback loop — tracked in [DESIGN.md](DESIGN.md) section 8.
 
 ## Why this is interesting (for a reviewer)
 
