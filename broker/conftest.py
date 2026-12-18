@@ -7,3 +7,7 @@ os.environ.setdefault("VANTAGE_MOCK", "1")
 os.environ.setdefault(
     "VANTAGE_AUDIT_LOG", os.path.join(tempfile.gettempdir(), "vantage-test-audit.jsonl")
 )
+os.environ.setdefault(
+    "VANTAGE_MEMORY_LOG", os.path.join(tempfile.gettempdir(), "vantage-test-memory.jsonl")
+)
+os.environ.setdefault("VANTAGE_KIBANA_URL", "http://kibana.test:5601")

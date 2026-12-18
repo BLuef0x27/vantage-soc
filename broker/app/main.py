@@ -18,9 +18,10 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from . import audit
+from . import audit, memory
 from .ecs import EcsMap, MappingError
 from .es_client import EvidenceStore
+from .kibana import discover_link
 from .redaction import redact_doc
 from .scope import CaseScope, Entity, ScopeError, TimeWindow, check_request
 
@@ -35,6 +36,14 @@ _DROP_FIELDS = frozenset(
     ).split(",")
     if f.strip()
 )
+_KIBANA_URL = os.getenv("VANTAGE_KIBANA_URL", "http://localhost:5601")
+_KIBANA_INDEX = os.getenv("VANTAGE_KIBANA_INDEX", "")  # Kibana data-view id; falls back to the data type's index
+_ENTITY_ECS = {
+    "ip": "source.ip",
+    "user": "user.name",
+    "account": "cloud.account.id",
+    "domain": "dns.question.name",
+}
 
 app = FastAPI(title="Vantage query broker", version="0.1")
 
@@ -126,3 +135,74 @@ def query_evidence(req: QueryRequest) -> dict[str, object]:
         result_count=len(ecs_hits),
     )
     return {"audit_id": audit_id, "count": len(ecs_hits), "hits": ecs_hits}
+
+
+class VerdictRequest(BaseModel):
+    case_id: str
+    disposition: str  # true_positive | false_positive | benign | escalate
+    note: str = ""
+    analyst: str = ""
+
+
+@app.post("/verdict")
+def submit_verdict(req: VerdictRequest) -> dict[str, object]:
+    """Analyst disposition -> institutional memory, recorded per case entity."""
+    scope = CASES.get(req.case_id)
+    if scope is None:
+        raise HTTPException(status_code=404, detail=f"unknown case {req.case_id}")
+    entities = [{"type": e.type, "value": e.value} for e in scope.entities]
+    try:
+        written = memory.record_verdict(
+            case_id=req.case_id,
+            disposition=req.disposition,
+            entities=entities,
+            note=req.note,
+            analyst=req.analyst,
+        )
+    except memory.DispositionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    audit.record("verdict", case_id=req.case_id, disposition=req.disposition, entities=written)
+    return {"recorded": written}
+
+
+@app.get("/memory")
+def get_memory(entity_type: str, entity_value: str) -> dict[str, object]:
+    """Recall prior verdicts for an entity (the agent uses this before triaging)."""
+    return {"entries": memory.recall(entity_type=entity_type, entity_value=entity_value)}
+
+
+@app.get("/cases/{case_id}/kibana_link")
+def kibana_link(case_id: str, data_type: str, entity_type: str, entity_value: str) -> dict[str, str]:
+    """A Kibana Discover deep link scoped to an in-scope entity and the case window."""
+    scope = CASES.get(case_id)
+    if scope is None:
+        raise HTTPException(status_code=404, detail=f"unknown case {case_id}")
+    try:
+        dt = ecs_map.data_type(data_type)
+    except MappingError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    entity = Entity(entity_type, entity_value)
+    try:
+        check_request(scope, entity=entity, window=scope.window, index_set=frozenset({dt.index}))
+    except ScopeError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+    ecs_field = _ENTITY_ECS.get(entity_type)
+    if ecs_field is None:
+        raise HTTPException(status_code=400, detail=f"unknown entity type '{entity_type}'")
+    try:
+        native_field = dt.native(ecs_field)
+    except MappingError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    url = discover_link(
+        base_url=_KIBANA_URL,
+        index_pattern=_KIBANA_INDEX or dt.index,
+        native_field=native_field,
+        value=entity_value,
+        start=scope.window.start.isoformat(),
+        end=scope.window.end.isoformat(),
+    )
+    audit.record("kibana_link", case_id=case_id, entity=f"{entity_type}:{entity_value}")
+    return {"url": url}

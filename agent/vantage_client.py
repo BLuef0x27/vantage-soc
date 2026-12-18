@@ -88,6 +88,52 @@ def open_case(
     return resp.json()
 
 
+def recall_memory(
+    *,
+    entity_type: str,
+    entity_value: str,
+    client: httpx.Client | None = None,
+) -> list[dict[str, Any]]:
+    """Agent read: how was this entity judged in prior cases? (institutional memory)."""
+    http, owned = _client(client)
+    try:
+        resp = http.get(
+            "/memory", params={"entity_type": entity_type, "entity_value": entity_value}
+        )
+    finally:
+        if owned:
+            http.close()
+    resp.raise_for_status()
+    return resp.json().get("entries", [])
+
+
+def submit_verdict(
+    *,
+    case_id: str,
+    disposition: str,
+    note: str = "",
+    analyst: str = "",
+    client: httpx.Client | None = None,
+) -> dict[str, Any]:
+    """ANALYST / UI action - not an agent tool. Records a disposition to memory.
+
+    disposition: true_positive | false_positive | benign | escalate
+    """
+    http, owned = _client(client)
+    try:
+        resp = http.post(
+            "/verdict",
+            json={"case_id": case_id, "disposition": disposition, "note": note, "analyst": analyst},
+        )
+    finally:
+        if owned:
+            http.close()
+    if resp.status_code in (400, 404):
+        return {"error": _detail(resp)}
+    resp.raise_for_status()
+    return resp.json()
+
+
 def _detail(resp: httpx.Response) -> str:
     try:
         return str(resp.json().get("detail", resp.text))

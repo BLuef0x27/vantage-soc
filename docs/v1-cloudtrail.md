@@ -66,7 +66,25 @@ The broker boundary is tested against a prompt-injection corpus — see
 [security-eval.md](security-eval.md). `VANTAGE_MOCK=1 pytest -q` runs it alongside the
 unit and end-to-end tests.
 
+## Feedback loop & Kibana deep link
+
+After triage, an analyst dispositions the case; it is recorded to institutional memory
+and recalled on future alerts for the same entity:
+
+```bash
+curl -sX POST localhost:8080/verdict -H 'content-type: application/json' -d '{
+  "case_id":"C1","disposition":"true_positive","note":"confirmed key abuse","analyst":"chris"
+}'
+curl -s "localhost:8080/memory?entity_type=ip&entity_value=203.0.113.42"
+```
+
+And a deep link jumps from the case into the raw SOF-ELK view in Kibana, pre-filtered to
+the same entity and window:
+
+```bash
+curl -s "localhost:8080/cases/C1/kibana_link?data_type=aws_cloudtrail&entity_type=ip&entity_value=203.0.113.42"
+```
+
 ## Not yet wired (tracked in DESIGN.md section 8)
 
 - M1 attaching a real SOF-ELK VM / ingesting live CloudTrail.
-- M4 registering `query_evidence` as the AiSOC agent's tool.
