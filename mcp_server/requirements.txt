@@ -1,5 +1,6 @@
-# MCP SDK v2 (server.py uses mcp.server.mcpserver.MCPServer).
-# v2 is a newer major line; pin to the 2.x range. If you need the stable v1
-# API instead, pin mcp>=1.2,<2 and restore FastMCP in server.py.
-mcp>=2,<3
-httpx>=0.27
+# Pinned to MCP SDK v1: server.py uses mcp.server.fastmcp.FastMCP.
+# Chosen for stability (reviewer-clone reliability) - v1 is mature and still
+# maintained. A v2 port (mcp.server.mcpserver.MCPServer, pin mcp>=2,<3) was
+# validated in CI; v2 is a newer, pre-release major, so v1 is the default here.
+mcp>=1.2,<2
+httpx>=0.27,<1

@@ -10,19 +10,20 @@ are exposed; `open_case` and `submit_verdict` (orchestrator / analyst actions)
 are deliberately NOT MCP tools, so an agent cannot seed its own scope or write
 verdicts.
 
+Pinned to MCP SDK v1 (FastMCP) for stability; a v2 (MCPServer) port was validated
+in CI and can be restored - see mcp_server/requirements.txt.
+
 Run (stdio, the usual MCP transport):
     pip install -r mcp_server/requirements.txt
     VANTAGE_BROKER_URL=http://localhost:8080 python -m mcp_server.server
 """
 from __future__ import annotations
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.fastmcp import FastMCP
 
 from agent import vantage_client
 
-# MCP SDK v2 renamed FastMCP -> MCPServer. `name` is positional; everything else
-# (version, title, ...) is keyword-only. The @mcp.tool() decorator is unchanged.
-mcp = MCPServer("vantage", version="0.1")
+mcp = FastMCP("vantage")
 
 
 @mcp.tool()
@@ -69,7 +70,7 @@ def recall_memory(entity_type: str, entity_value: str):
 
 
 def main() -> None:
-    mcp.run(transport="stdio")
+    mcp.run()
 
 
 if __name__ == "__main__":

@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r mcp_server/requirements.txt
-      - name: Import MCP server (validates MCPServer wiring)
+      - name: Import MCP server (validates FastMCP wiring)
         run: python -c "import mcp_server.server as s; assert s.mcp is not None; print('mcp server imports ok')"
 
   demo:
