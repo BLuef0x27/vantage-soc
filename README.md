@@ -74,6 +74,7 @@ Full detail, including the agent investigation loop and threat model, is in
 | [docs/v1-cloudtrail.md](docs/v1-cloudtrail.md) | v1 walkthrough — the CloudTrail flow end to end, and how to run it. |
 | [docs/security-eval.md](docs/security-eval.md) | Prompt-injection corpus + the per-payload invariants proving the broker boundary holds. |
 | [docs/m1-sof-elk-attach.md](docs/m1-sof-elk-attach.md) | Runbook for attaching a live SOF-ELK VM and reconciling the ECS map against real data. |
+| [docs/code-mode.md](docs/code-mode.md) | Design note: whether the Code Mode MCP pattern fits Vantage, and on what security conditions. |
 | [broker/](broker/) | The query broker: the governed seam the agent calls. Scope enforcement, deterministic redaction, ECS translation, audit log, tests. |
 | [agent/](agent/) | Wiring `query_evidence` into the AiSOC agent: tool schema, reference client, guardrail prompt. |
 | [mcp_server/](mcp_server/) | MCP server exposing the broker's agent-safe tools to any MCP client — a thin passthrough; the broker stays the control point. |
