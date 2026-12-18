@@ -21,3 +21,14 @@ jobs:
         env:
           VANTAGE_MOCK: "1"
         run: pytest -q
+
+  mcp-server-import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r mcp_server/requirements.txt
+      - name: Import MCP server (validates FastMCP wiring)
+        run: python -c "import mcp_server.server as s; assert s.mcp is not None; print('mcp server imports ok')"

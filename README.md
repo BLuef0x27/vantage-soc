@@ -75,6 +75,7 @@ Full detail, including the agent investigation loop and threat model, is in
 | [docs/security-eval.md](docs/security-eval.md) | Prompt-injection corpus + the per-payload invariants proving the broker boundary holds. |
 | [broker/](broker/) | The query broker: the governed seam the agent calls. Scope enforcement, deterministic redaction, ECS translation, audit log, tests. |
 | [agent/](agent/) | Wiring `query_evidence` into the AiSOC agent: tool schema, reference client, guardrail prompt. |
+| [mcp_server/](mcp_server/) | MCP server exposing the broker's agent-safe tools to any MCP client — a thin passthrough; the broker stays the control point. |
 | [mappings/ecs-map.yml](mappings/ecs-map.yml) | The ECS ⇄ SOF-ELK field contract. |
 | [detections/](detections/) | Detection-as-code rules, expressed in ECS. |
 | [docker-compose.yml](docker-compose.yml) | v1 topology: Elasticsearch + Kibana + broker. |

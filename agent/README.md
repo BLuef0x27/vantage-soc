@@ -46,7 +46,7 @@ TOOLS = {"query_evidence": query_evidence}   # case_id is supplied per-investiga
 
 ## Option B — expose the broker as an MCP server
 
-The same contract can be published over the Model Context Protocol so any MCP-capable
+The same contract is also published over the Model Context Protocol so any MCP-capable
 agent gets `query_evidence` as a native tool, with the broker still enforcing scope and
 redaction. This keeps the security boundary identical while widening which agents can
-plug in. Tracked as a follow-up; see DESIGN.md section 8.
+plug in. See [`../mcp_server/`](../mcp_server/).
