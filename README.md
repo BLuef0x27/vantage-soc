@@ -73,6 +73,7 @@ Full detail, including the agent investigation loop and threat model, is in
 | **[DESIGN.md](DESIGN.md)** | The full design: architecture + diagrams, the ECS mapping seam, the LLM trust boundary & threat model, the agent investigation loop, deployment topology, a scoped v1, an evaluation plan, and open questions. |
 | [docs/v1-cloudtrail.md](docs/v1-cloudtrail.md) | v1 walkthrough — the CloudTrail flow end to end, and how to run it. |
 | [docs/security-eval.md](docs/security-eval.md) | Prompt-injection corpus + the per-payload invariants proving the broker boundary holds. |
+| [docs/m1-sof-elk-attach.md](docs/m1-sof-elk-attach.md) | Runbook for attaching a live SOF-ELK VM and reconciling the ECS map against real data. |
 | [broker/](broker/) | The query broker: the governed seam the agent calls. Scope enforcement, deterministic redaction, ECS translation, audit log, tests. |
 | [agent/](agent/) | Wiring `query_evidence` into the AiSOC agent: tool schema, reference client, guardrail prompt. |
 | [mcp_server/](mcp_server/) | MCP server exposing the broker's agent-safe tools to any MCP client — a thin passthrough; the broker stays the control point. |
@@ -93,8 +94,9 @@ cd broker && pip install -r requirements.txt && VANTAGE_MOCK=1 pytest -q
 
 The query broker, ECS contract, detection-as-code, a prompt-injection security eval, the
 AiSOC agent-tool wiring, the analyst feedback loop + Kibana deep link, and an MCP server are
-all in and tested. What remains is attaching a live SOF-ELK VM — tracked in
-[DESIGN.md](DESIGN.md) section 8.
+all in and tested. The last step — attaching a live SOF-ELK VM — is a documented runbook
+with a mapping-verification tool ([docs/m1-sof-elk-attach.md](docs/m1-sof-elk-attach.md));
+it needs a VM and real logs rather than more code.
 
 ## Demo
 
