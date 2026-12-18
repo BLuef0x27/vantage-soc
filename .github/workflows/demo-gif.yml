@@ -1,0 +1,37 @@
+name: demo-gif
+
+# Manually triggered: Actions tab -> "demo-gif" -> Run workflow.
+# Records scripts/demo.sh with VHS and commits docs/demo.gif back to the branch.
+# No local tooling required.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install broker deps (so the demo can run)
+        run: pip install -r broker/requirements.txt
+      - name: Record the demo GIF
+        uses: charmbracelet/vhs-action@v2
+        with:
+          path: docs/demo.tape
+      - name: Commit docs/demo.gif if it changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git status --porcelain -- docs/demo.gif | grep -q .; then
+            git add docs/demo.gif
+            git commit -m "docs: regenerate demo GIF [skip ci]"
+            git push
+          else
+            echo "docs/demo.gif unchanged"
+          fi
