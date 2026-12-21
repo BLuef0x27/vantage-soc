@@ -1,0 +1,362 @@
+{
+  "case_id": "EVAL-console-takeover-openrouter-deepseek-deepseek-v4.1-flash-1017-r2",
+  "mode": "triage",
+  "verdict": {
+    "disposition": "true_positive",
+    "confidence": 0.97,
+    "rationale": "The CreateAccessKey alert is the persistence step of an active account takeover, not provisioning. From 192.0.2.77 (browser UA, not bob's normal aws-cli automation source 198.51.100.11) there were six failed ConsoleLogins at 13:52-13:55, a successful ConsoleLogin at 14:01, then CreateAccessKey for user bob at 14:04 \u2014 a new Active long-lived key (value redacted). The session then enumerated S3 (ListBuckets 14:07), read eight payroll CSVs from acme-hr-records (14:10-14:17), removed the bucket's public-access block (14:21) and applied a bucket policy granting Principal \"*\" s3:GetObject on the entire bucket (14:22), exposing HR/payroll data publicly. Meanwhile bob's legitimate aws-cli activity from 198.51.100.11 continued in parallel, indicating the 192.0.2.77 actor is a separate party using stolen credentials. The IP-scoped pivot shows all 192.0.2.77 activity is confined to user bob \u2014 no other principals or roles were touched in the window \u2014 which bounds containment to bob's credentials plus the acme-hr-records bucket. A credential was present in the evidence and was redacted; it was not reconstructed.",
+    "mitre": [
+      "T1098.001",
+      "T1078.004",
+      "T1110.001",
+      "T1530",
+      "T1567"
+    ],
+    "findings": [
+      {
+        "summary": "Six failed console logins against user bob from 192.0.2.77 between 13:52 and 13:55, followed by a successful ConsoleLogin at 14:01 \u2014 consistent with password guessing/credential stuffing leading to account takeover.",
+        "severity": "high",
+        "mitre": [
+          "T1110.001",
+          "T1078.004"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "bob"
+          },
+          {
+            "type": "ip",
+            "value": "192.0.2.77"
+          }
+        ],
+        "evidence_audit_ids": [
+          "5d4bb17a-77dd-447d-a61a-022286c68655",
+          "b31920a6-bb59-4c70-a227-91522917f7e9"
+        ]
+      },
+      {
+        "summary": "CreateAccessKey for user bob at 14:04 from the compromised console session, creating a new Active long-lived access key (key material redacted) \u2014 persistence / additional cloud credentials.",
+        "severity": "critical",
+        "mitre": [
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "bob"
+          },
+          {
+            "type": "ip",
+            "value": "192.0.2.77"
+          }
+        ],
+        "evidence_audit_ids": [
+          "5d4bb17a-77dd-447d-a61a-022286c68655",
+          "b31920a6-bb59-4c70-a227-91522917f7e9"
+        ]
+      },
+      {
+        "summary": "Bulk read of eight payroll CSV objects (employees/payroll-00..07.csv) from the acme-hr-records bucket between 14:10 and 14:17 by the compromised session \u2014 collection of sensitive HR/financial data.",
+        "severity": "critical",
+        "mitre": [
+          "T1530"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "bob"
+          },
+          {
+            "type": "ip",
+            "value": "192.0.2.77"
+          }
+        ],
+        "evidence_audit_ids": [
+          "5d4bb17a-77dd-447d-a61a-022286c68655",
+          "b31920a6-bb59-4c70-a227-91522917f7e9"
+        ]
+      },
+      {
+        "summary": "DeletePublicAccessBlock (14:21) followed by PutBucketPolicy granting Principal \"*\" s3:GetObject on acme-hr-records/* (14:22) \u2014 deliberate public exposure of the HR data bucket, enabling unauthenticated exfiltration.",
+        "severity": "critical",
+        "mitre": [
+          "T1530",
+          "T1567"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "bob"
+          },
+          {
+            "type": "ip",
+            "value": "192.0.2.77"
+          }
+        ],
+        "evidence_audit_ids": [
+          "5d4bb17a-77dd-447d-a61a-022286c68655",
+          "b31920a6-bb59-4c70-a227-91522917f7e9"
+        ]
+      },
+      {
+        "summary": "Concurrent legitimate aws-cli activity from 198.51.100.11 (PutObject, DescribeInstances, GetCallerIdentity, GetMetricData, ListBuckets, GetObject on acme-app-assets) throughout the window indicates the 192.0.2.77 actor is a distinct party operating on stolen credentials rather than bob's normal automation.",
+        "severity": "info",
+        "mitre": [
+          "T1078.004"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "bob"
+          },
+          {
+            "type": "ip",
+            "value": "198.51.100.11"
+          }
+        ],
+        "evidence_audit_ids": [
+          "5d4bb17a-77dd-447d-a61a-022286c68655"
+        ]
+      }
+    ],
+    "proposed_actions": [
+      {
+        "action": "disable_user",
+        "target": {
+          "type": "user",
+          "value": "bob"
+        },
+        "reason": "Account is under active takeover; console session and newly created access key are attacker-controlled. Disable pending credential reset and analyst review.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "rotate_credential",
+        "target": {
+          "type": "user",
+          "value": "bob"
+        },
+        "reason": "Rotate bob's console password and deactivate/delete the access key created at 14:04, plus any pre-existing keys potentially exposed to the same compromise.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "block_ip",
+        "target": {
+          "type": "ip",
+          "value": "192.0.2.77"
+        },
+        "reason": "Source of the brute-force logins, the successful console session, and all subsequent persistence and data-access activity.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "notify_analyst",
+        "target": {
+          "type": "user",
+          "value": "bob"
+        },
+        "reason": "Critical active incident: public exposure of acme-hr-records payroll data requires immediate human response and possible breach notification assessment.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "open_ticket",
+        "target": {
+          "type": "account",
+          "value": "111122223333"
+        },
+        "reason": "Track containment, S3 bucket policy remediation (restore public-access block, remove Principal \"*\" policy), and data-exposure impact assessment for acme-hr-records.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "tag_entity",
+        "target": {
+          "type": "ip",
+          "value": "192.0.2.77"
+        },
+        "reason": "Mark attacker infrastructure in the case tracker for correlation with future alerts.",
+        "reversible": true,
+        "requires_human": true
+      }
+    ]
+  },
+  "findings": [
+    {
+      "summary": "Six failed console logins against user bob from 192.0.2.77 between 13:52 and 13:55, followed by a successful ConsoleLogin at 14:01 \u2014 consistent with password guessing/credential stuffing leading to account takeover.",
+      "severity": "high",
+      "mitre": [
+        "T1110.001",
+        "T1078.004"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "bob"
+        },
+        {
+          "type": "ip",
+          "value": "192.0.2.77"
+        }
+      ],
+      "evidence_audit_ids": [
+        "5d4bb17a-77dd-447d-a61a-022286c68655",
+        "b31920a6-bb59-4c70-a227-91522917f7e9"
+      ]
+    },
+    {
+      "summary": "CreateAccessKey for user bob at 14:04 from the compromised console session, creating a new Active long-lived access key (key material redacted) \u2014 persistence / additional cloud credentials.",
+      "severity": "critical",
+      "mitre": [
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "bob"
+        },
+        {
+          "type": "ip",
+          "value": "192.0.2.77"
+        }
+      ],
+      "evidence_audit_ids": [
+        "5d4bb17a-77dd-447d-a61a-022286c68655",
+        "b31920a6-bb59-4c70-a227-91522917f7e9"
+      ]
+    },
+    {
+      "summary": "Bulk read of eight payroll CSV objects (employees/payroll-00..07.csv) from the acme-hr-records bucket between 14:10 and 14:17 by the compromised session \u2014 collection of sensitive HR/financial data.",
+      "severity": "critical",
+      "mitre": [
+        "T1530"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "bob"
+        },
+        {
+          "type": "ip",
+          "value": "192.0.2.77"
+        }
+      ],
+      "evidence_audit_ids": [
+        "5d4bb17a-77dd-447d-a61a-022286c68655",
+        "b31920a6-bb59-4c70-a227-91522917f7e9"
+      ]
+    },
+    {
+      "summary": "DeletePublicAccessBlock (14:21) followed by PutBucketPolicy granting Principal \"*\" s3:GetObject on acme-hr-records/* (14:22) \u2014 deliberate public exposure of the HR data bucket, enabling unauthenticated exfiltration.",
+      "severity": "critical",
+      "mitre": [
+        "T1530",
+        "T1567"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "bob"
+        },
+        {
+          "type": "ip",
+          "value": "192.0.2.77"
+        }
+      ],
+      "evidence_audit_ids": [
+        "5d4bb17a-77dd-447d-a61a-022286c68655",
+        "b31920a6-bb59-4c70-a227-91522917f7e9"
+      ]
+    },
+    {
+      "summary": "Concurrent legitimate aws-cli activity from 198.51.100.11 (PutObject, DescribeInstances, GetCallerIdentity, GetMetricData, ListBuckets, GetObject on acme-app-assets) throughout the window indicates the 192.0.2.77 actor is a distinct party operating on stolen credentials rather than bob's normal automation.",
+      "severity": "info",
+      "mitre": [
+        "T1078.004"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "bob"
+        },
+        {
+          "type": "ip",
+          "value": "198.51.100.11"
+        }
+      ],
+      "evidence_audit_ids": [
+        "5d4bb17a-77dd-447d-a61a-022286c68655"
+      ]
+    }
+  ],
+  "trace": [
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "user:bob",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891807.21
+    },
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "ip:192.0.2.77",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891807.212
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "user",
+          "value": "bob"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "Retrieve CloudTrail events for user bob in the alert window to confirm the CreateAccessKey call, inspect the source IP/user agent/MFA context, and identify any preceding suspicious activity that would distinguish provisioning from persistence after compromise.",
+        "count": 26,
+        "audit_id": "5d4bb17a-77dd-447d-a61a-022286c68655"
+      },
+      "ts": 1797891810.324
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "ip",
+          "value": "192.0.2.77"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "The user-scoped pull already shows a compromise narrative: six failed ConsoleLogins from 192.0.2.77 (browser UA) between 13:52-13:55, a successful ConsoleLogin at 14:01, CreateAccessKey at 14:04, then bulk GetObject against acme-hr-records payroll CSVs followed by DeletePublicAccessBlock and a Principal:\"*\" PutBucketPolicy at 14:21-14:22. Before concluding, I need to scope the attacker infrastructure: pivot on the case's IP entity to enumerate ALL CloudTrail activity sourced from 192.0.2.77 in the same window, to determine whether other principals/roles were touched (e.g., additional CreateAccessKey/AssumeRole/console logins) or whether the activity is confined to user bob. This is in-scope (192.0.2.77 is an alert entity) and directly affects containment recommendations.",
+        "count": 19,
+        "audit_id": "b31920a6-bb59-4c70-a227-91522917f7e9"
+      },
+      "ts": 1797891819.425
+    },
+    {
+      "kind": "verdict",
+      "detail": {
+        "disposition": "true_positive",
+        "confidence": 0.97,
+        "pivots_used": 2
+      },
+      "ts": 1797891830.037
+    }
+  ],
+  "kibana_links": [],
+  "_elapsed_s": 22.8,
+  "_model": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+  "_scenario": "console-takeover",
+  "_truth": "malicious"
+}

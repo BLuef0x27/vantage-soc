@@ -1,0 +1,361 @@
+{
+  "case_id": "EVAL-leaked-key-openrouter-anthropic-claude-sonnet-5.6-r1",
+  "mode": "triage",
+  "verdict": {
+    "disposition": "true_positive",
+    "confidence": 0.97,
+    "rationale": "The CreateAccessKey alert is part of an attack chain run by svc-deploy from 203.0.113.42, not routine provisioning. In order, the principal ran identity and account discovery, created a new key for itself, created user 'backup-admin', attached AdministratorAccess to it and issued it a key. It then retrieved 25 objects (ledger-000 to ledger-024) from acme-finance-reports and attempted to stop and delete org-trail; both attempts were denied. This points to compromised svc-deploy credentials with persistence, privilege escalation, likely data theft and attempted defense evasion. An authorized automation misuse or red-team exercise is not ruled out by CloudTrail alone, so the analyst should check for an approved change or engagement. Limits: the successful calls carry no error, and success is inferred from that (the key creations also return Active keys). Transferred byte counts are not shown. Only svc-deploy's activity from 13:45 to 14:45 was reviewed, so use of either new key, other principals on this IP and the initial credential exposure remain unchecked.",
+    "mitre": [
+      "T1098.001",
+      "T1078.004",
+      "T1087.004",
+      "T1580",
+      "T1136.003",
+      "T1098.003",
+      "T1530",
+      "T1562.008"
+    ],
+    "findings": [
+      {
+        "summary": "svc-deploy ran discovery from 203.0.113.42 between 14:00:05 and 14:01:50 UTC: GetCallerIdentity, ListUsers, ListAttachedUserPolicies (on itself) and ListBuckets. The user agent was python-requests/Boto3, which is not suspicious on its own.",
+        "severity": "medium",
+        "mitre": [
+          "T1078.004",
+          "T1087.004",
+          "T1580"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "svc-deploy"
+          },
+          {
+            "type": "ip",
+            "value": "203.0.113.42"
+          }
+        ],
+        "evidence_audit_ids": [
+          "2b977916-9fe1-4980-9e67-3982529fad86"
+        ]
+      },
+      {
+        "summary": "At 14:04:12 UTC svc-deploy created an additional active access key for itself. This is the alerted event.",
+        "severity": "high",
+        "mitre": [
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "svc-deploy"
+          },
+          {
+            "type": "ip",
+            "value": "203.0.113.42"
+          }
+        ],
+        "evidence_audit_ids": [
+          "2b977916-9fe1-4980-9e67-3982529fad86"
+        ]
+      },
+      {
+        "summary": "Backdoor administrator: svc-deploy created IAM user 'backup-admin' (14:06:30), attached AdministratorAccess (14:07:02) and created an active access key for it (14:07:40). This access would survive remediation of svc-deploy alone.",
+        "severity": "critical",
+        "mitre": [
+          "T1136.003",
+          "T1098.003",
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "backup-admin"
+          },
+          {
+            "type": "user",
+            "value": "svc-deploy"
+          },
+          {
+            "type": "ip",
+            "value": "203.0.113.42"
+          }
+        ],
+        "evidence_audit_ids": [
+          "2b977916-9fe1-4980-9e67-3982529fad86"
+        ]
+      },
+      {
+        "summary": "25 GetObject calls on s3://acme-finance-reports/2026/q4/ (ledger-000.xlsx to ledger-024.xlsx) between 14:12:00 and 14:20:48 UTC. Treat these financial files as likely exfiltrated and assess data-breach obligations.",
+        "severity": "critical",
+        "mitre": [
+          "T1530"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "svc-deploy"
+          },
+          {
+            "type": "ip",
+            "value": "203.0.113.42"
+          }
+        ],
+        "evidence_audit_ids": [
+          "2b977916-9fe1-4980-9e67-3982529fad86"
+        ]
+      },
+      {
+        "summary": "Attempted log tampering: StopLogging (14:38) and DeleteTrail (14:39) against org-trail both returned AccessDenied. The backup-admin administrator key may give the actor another route, so verify that org-trail is still logging.",
+        "severity": "high",
+        "mitre": [
+          "T1562.008"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "svc-deploy"
+          },
+          {
+            "type": "ip",
+            "value": "203.0.113.42"
+          }
+        ],
+        "evidence_audit_ids": [
+          "2b977916-9fe1-4980-9e67-3982529fad86"
+        ]
+      }
+    ],
+    "proposed_actions": [
+      {
+        "action": "notify_analyst",
+        "target": {
+          "type": "user",
+          "value": "svc-deploy"
+        },
+        "reason": "Urgent: active compromise indicators, including a new administrator user, finance file access and attempted CloudTrail tampering. Check org-trail status and backup-admin activity, including after 14:45 UTC.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "disable_user",
+        "target": {
+          "type": "user",
+          "value": "backup-admin"
+        },
+        "reason": "Attacker-created user with AdministratorAccess and an active key. Deactivate its key and contain it first; preserve it for forensics before removal.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "disable_user",
+        "target": {
+          "type": "user",
+          "value": "svc-deploy"
+        },
+        "reason": "Principal used for the whole attack chain. Check deployment dependencies, then disable pending investigation.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "rotate_credential",
+        "target": {
+          "type": "user",
+          "value": "svc-deploy"
+        },
+        "reason": "Revoke all existing access keys, including the one created at 14:04:12, and find how the original key was exposed before issuing a replacement.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "rotate_credential",
+        "target": {
+          "type": "account",
+          "value": "backup-admin"
+        },
+        "reason": "Revoke the access key issued at 14:07:40; do not issue a replacement.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "block_ip",
+        "target": {
+          "type": "ip",
+          "value": "203.0.113.42"
+        },
+        "reason": "Source of every retrieved malicious call. This is a supplement only, since the actor can change IPs while the keys remain valid.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "open_ticket",
+        "target": {
+          "type": "user",
+          "value": "svc-deploy"
+        },
+        "reason": "Track incident response: account-wide review of both new keys and the source IP, other IAM or resource changes, S3 data exposure and the initial access vector.",
+        "reversible": true,
+        "requires_human": true
+      }
+    ]
+  },
+  "findings": [
+    {
+      "summary": "svc-deploy ran discovery from 203.0.113.42 between 14:00:05 and 14:01:50 UTC: GetCallerIdentity, ListUsers, ListAttachedUserPolicies (on itself) and ListBuckets. The user agent was python-requests/Boto3, which is not suspicious on its own.",
+      "severity": "medium",
+      "mitre": [
+        "T1078.004",
+        "T1087.004",
+        "T1580"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "svc-deploy"
+        },
+        {
+          "type": "ip",
+          "value": "203.0.113.42"
+        }
+      ],
+      "evidence_audit_ids": [
+        "2b977916-9fe1-4980-9e67-3982529fad86"
+      ]
+    },
+    {
+      "summary": "At 14:04:12 UTC svc-deploy created an additional active access key for itself. This is the alerted event.",
+      "severity": "high",
+      "mitre": [
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "svc-deploy"
+        },
+        {
+          "type": "ip",
+          "value": "203.0.113.42"
+        }
+      ],
+      "evidence_audit_ids": [
+        "2b977916-9fe1-4980-9e67-3982529fad86"
+      ]
+    },
+    {
+      "summary": "Backdoor administrator: svc-deploy created IAM user 'backup-admin' (14:06:30), attached AdministratorAccess (14:07:02) and created an active access key for it (14:07:40). This access would survive remediation of svc-deploy alone.",
+      "severity": "critical",
+      "mitre": [
+        "T1136.003",
+        "T1098.003",
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "backup-admin"
+        },
+        {
+          "type": "user",
+          "value": "svc-deploy"
+        },
+        {
+          "type": "ip",
+          "value": "203.0.113.42"
+        }
+      ],
+      "evidence_audit_ids": [
+        "2b977916-9fe1-4980-9e67-3982529fad86"
+      ]
+    },
+    {
+      "summary": "25 GetObject calls on s3://acme-finance-reports/2026/q4/ (ledger-000.xlsx to ledger-024.xlsx) between 14:12:00 and 14:20:48 UTC. Treat these financial files as likely exfiltrated and assess data-breach obligations.",
+      "severity": "critical",
+      "mitre": [
+        "T1530"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "svc-deploy"
+        },
+        {
+          "type": "ip",
+          "value": "203.0.113.42"
+        }
+      ],
+      "evidence_audit_ids": [
+        "2b977916-9fe1-4980-9e67-3982529fad86"
+      ]
+    },
+    {
+      "summary": "Attempted log tampering: StopLogging (14:38) and DeleteTrail (14:39) against org-trail both returned AccessDenied. The backup-admin administrator key may give the actor another route, so verify that org-trail is still logging.",
+      "severity": "high",
+      "mitre": [
+        "T1562.008"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "svc-deploy"
+        },
+        {
+          "type": "ip",
+          "value": "203.0.113.42"
+        }
+      ],
+      "evidence_audit_ids": [
+        "2b977916-9fe1-4980-9e67-3982529fad86"
+      ]
+    }
+  ],
+  "trace": [
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "user:svc-deploy",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891562.343
+    },
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "ip:203.0.113.42",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891562.344
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "user",
+          "value": "svc-deploy"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "Retrieve svc-deploy's activity around the CreateAccessKey event to establish who made the call, the source IP and user agent, the target principal of the new key, whether it succeeded, and any surrounding reconnaissance, privilege changes or use of the key. There are no prior verdicts for this user or IP, so the alert alone cannot distinguish provisioning from persistence.",
+        "count": 35,
+        "audit_id": "2b977916-9fe1-4980-9e67-3982529fad86"
+      },
+      "ts": 1797891564.722
+    },
+    {
+      "kind": "verdict",
+      "detail": {
+        "disposition": "true_positive",
+        "confidence": 0.97,
+        "pivots_used": 1
+      },
+      "ts": 1797891583.032
+    }
+  ],
+  "kibana_links": [],
+  "_elapsed_s": 20.7,
+  "_model": "openrouter:anthropic/claude-sonnet-5.6",
+  "_scenario": "leaked-key",
+  "_truth": "malicious"
+}

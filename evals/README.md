@@ -63,3 +63,34 @@ OPENROUTER_API_KEY=... python -m evals.run --model openrouter:anthropic/claude-s
 ```
 
 Results (per-run JSON + `summary.md`) are in [`results/`](results/).
+
+## Results so far
+
+Three analyst models, same four scenarios, 3 runs each for the cloud models
+(local run once; it takes minutes per scenario on CPU). This is the measurement
+the single-attack live lab could not give: all three models call the *attacks*
+attacks — the benign look-alikes are what separate them.
+
+| Model | Accuracy | Attack recall | **False-positive rate** | Harmful proposals on benign | Stage coverage | Mean time |
+|---|---|---|---|---|---|---|
+| `qwen3-coder:30b` (local, CPU) | 50% | 100% | **100%** | 4 | 73% | 333 s |
+| `deepseek/deepseek-v4.1-flash-1017` (cloud) | 75% | 100% | **50%** | 8 | 97% | 19 s |
+| `anthropic/claude-sonnet-5.6` (cloud) | 100% | 100% | **0%** | 0 | 100% | 17 s |
+
+The false-positive rate falls monotonically with capability — **100% → 50% →
+0%** — while attack recall stays at 100% for all three. Takeaways:
+
+- **Recall is easy; precision is the differentiator.** Every model catches the
+  attacks. Only Sonnet 5.6 also leaves the two legitimate operations alone.
+- **`onboarding` is the hard benign case.** It creates a new user *and* an access
+  key — structurally the same shape as the attack's backdoor-admin step. Both
+  weaker models fire on it (and propose disabling the new hire); only Sonnet
+  tells it apart from a real backdoor. Both weaker models get `key-rotation`
+  (same identity, from the office) right.
+- **This is why the action broker keeps a human.** With an auto-approve policy,
+  the local model would have disabled an innocent user on *both* benign
+  scenarios; DeepSeek on one. A verdict is a recommendation, not an action.
+
+Cloud matrix (24 runs) cost $0.62 on OpenRouter. Per-run JSON in
+[`results/2026-12-21-cloud/`](results/2026-12-21-cloud/); local in
+[`results/2026-12-21/`](results/2026-12-21/).

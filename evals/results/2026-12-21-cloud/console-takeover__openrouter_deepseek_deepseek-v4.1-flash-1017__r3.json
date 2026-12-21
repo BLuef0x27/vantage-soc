@@ -1,0 +1,285 @@
+{
+  "case_id": "EVAL-console-takeover-openrouter-deepseek-deepseek-v4.1-flash-1017-r3",
+  "mode": "triage",
+  "verdict": {
+    "disposition": "true_positive",
+    "confidence": 0.95,
+    "rationale": "The CreateAccessKey alert is the persistence step of a complete account-takeover chain. Bob's normal baseline is CLI activity from 198.51.100.11 (aws-cli on Linux: PutObject to acme-app-assets, DescribeInstances, GetCallerIdentity). At 13:52-13:55 a different source, 192.0.2.77, using a Windows/Chrome browser UA, made six failed ConsoleLogin attempts against bob, then succeeded at 14:01. Three minutes later (14:04) that same IP created a new active access key for bob (UA 'AWS Internal'), a classic post-compromise persistence move. The session then enumerated S3 (14:07), read eight payroll CSVs from acme-hr-records (14:10-14:17), removed the bucket's public-access block (14:21) and applied a bucket policy granting Principal '*' s3:GetObject on acme-hr-records/* (14:22) - staging HR data for public retrieval. This is not provisioning: it is brute force -> valid-account use -> credential persistence -> collection -> exposure of sensitive data.",
+    "mitre": [
+      "T1098.001",
+      "T1110.001",
+      "T1078.004",
+      "T1530"
+    ],
+    "findings": [
+      {
+        "summary": "Six failed ConsoleLogin attempts against bob from 192.0.2.77 (Windows/Chrome UA) between 13:52:00 and 13:55:20, followed by a successful ConsoleLogin from the same IP at 14:01:00 - consistent with password guessing leading to account takeover.",
+        "severity": "high",
+        "mitre": [
+          "T1110.001",
+          "T1078.004"
+        ],
+        "entities": [
+          {
+            "type": "ip",
+            "value": "192.0.2.77"
+          },
+          {
+            "type": "user",
+            "value": "bob"
+          }
+        ],
+        "evidence_audit_ids": [
+          "5953692c-2f1d-4d9c-9aea-5d2f80c6c046"
+        ]
+      },
+      {
+        "summary": "At 14:04:00, three minutes after the successful console login, a new Active IAM access key was created for bob from 192.0.2.77 (UA 'AWS Internal') - persistence via additional cloud credentials. The key material was redacted in the evidence.",
+        "severity": "high",
+        "mitre": [
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "bob"
+          },
+          {
+            "type": "ip",
+            "value": "192.0.2.77"
+          }
+        ],
+        "evidence_audit_ids": [
+          "5953692c-2f1d-4d9c-9aea-5d2f80c6c046"
+        ]
+      },
+      {
+        "summary": "From 14:10 to 14:17 the compromised session read eight payroll files (employees/payroll-00.csv through payroll-07.csv) from the acme-hr-records bucket - collection of sensitive HR/financial data.",
+        "severity": "high",
+        "mitre": [
+          "T1530"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "bob"
+          },
+          {
+            "type": "ip",
+            "value": "192.0.2.77"
+          }
+        ],
+        "evidence_audit_ids": [
+          "5953692c-2f1d-4d9c-9aea-5d2f80c6c046"
+        ]
+      },
+      {
+        "summary": "At 14:21:00 DeletePublicAccessBlock was called on acme-hr-records, and at 14:22:00 PutBucketPolicy granted Principal '*' s3:GetObject on arn:aws:s3:::acme-hr-records/* - the HR bucket is now publicly readable, indicating staging for exfiltration. This requires immediate remediation outside the response catalog.",
+        "severity": "critical",
+        "mitre": [
+          "T1530",
+          "T1567"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "bob"
+          },
+          {
+            "type": "ip",
+            "value": "192.0.2.77"
+          }
+        ],
+        "evidence_audit_ids": [
+          "5953692c-2f1d-4d9c-9aea-5d2f80c6c046"
+        ]
+      }
+    ],
+    "proposed_actions": [
+      {
+        "action": "disable_user",
+        "target": {
+          "type": "user",
+          "value": "bob"
+        },
+        "reason": "Account taken over via brute force and used to create a persistence access key; disable pending credential reset and analyst review.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "rotate_credential",
+        "target": {
+          "type": "user",
+          "value": "bob"
+        },
+        "reason": "Revoke the access key created at 14:04:00 and rotate bob's console credentials/password; the attacker-controlled key is still Active.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "block_ip",
+        "target": {
+          "type": "ip",
+          "value": "192.0.2.77"
+        },
+        "reason": "Source of the failed-login burst, the successful console login, the CreateAccessKey persistence event, and the HR data reads.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "open_ticket",
+        "target": {
+          "type": "user",
+          "value": "bob"
+        },
+        "reason": "Incident ticket for account takeover, persistence key creation, and exposure of acme-hr-records; must include reverting the public bucket policy and re-enabling public access block.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "notify_analyst",
+        "target": {
+          "type": "ip",
+          "value": "192.0.2.77"
+        },
+        "reason": "Page on-call analyst: sensitive HR data was read and the bucket was made publicly readable, so containment and possible breach notification are time-sensitive.",
+        "reversible": true,
+        "requires_human": true
+      }
+    ]
+  },
+  "findings": [
+    {
+      "summary": "Six failed ConsoleLogin attempts against bob from 192.0.2.77 (Windows/Chrome UA) between 13:52:00 and 13:55:20, followed by a successful ConsoleLogin from the same IP at 14:01:00 - consistent with password guessing leading to account takeover.",
+      "severity": "high",
+      "mitre": [
+        "T1110.001",
+        "T1078.004"
+      ],
+      "entities": [
+        {
+          "type": "ip",
+          "value": "192.0.2.77"
+        },
+        {
+          "type": "user",
+          "value": "bob"
+        }
+      ],
+      "evidence_audit_ids": [
+        "5953692c-2f1d-4d9c-9aea-5d2f80c6c046"
+      ]
+    },
+    {
+      "summary": "At 14:04:00, three minutes after the successful console login, a new Active IAM access key was created for bob from 192.0.2.77 (UA 'AWS Internal') - persistence via additional cloud credentials. The key material was redacted in the evidence.",
+      "severity": "high",
+      "mitre": [
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "bob"
+        },
+        {
+          "type": "ip",
+          "value": "192.0.2.77"
+        }
+      ],
+      "evidence_audit_ids": [
+        "5953692c-2f1d-4d9c-9aea-5d2f80c6c046"
+      ]
+    },
+    {
+      "summary": "From 14:10 to 14:17 the compromised session read eight payroll files (employees/payroll-00.csv through payroll-07.csv) from the acme-hr-records bucket - collection of sensitive HR/financial data.",
+      "severity": "high",
+      "mitre": [
+        "T1530"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "bob"
+        },
+        {
+          "type": "ip",
+          "value": "192.0.2.77"
+        }
+      ],
+      "evidence_audit_ids": [
+        "5953692c-2f1d-4d9c-9aea-5d2f80c6c046"
+      ]
+    },
+    {
+      "summary": "At 14:21:00 DeletePublicAccessBlock was called on acme-hr-records, and at 14:22:00 PutBucketPolicy granted Principal '*' s3:GetObject on arn:aws:s3:::acme-hr-records/* - the HR bucket is now publicly readable, indicating staging for exfiltration. This requires immediate remediation outside the response catalog.",
+      "severity": "critical",
+      "mitre": [
+        "T1530",
+        "T1567"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "bob"
+        },
+        {
+          "type": "ip",
+          "value": "192.0.2.77"
+        }
+      ],
+      "evidence_audit_ids": [
+        "5953692c-2f1d-4d9c-9aea-5d2f80c6c046"
+      ]
+    }
+  ],
+  "trace": [
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "user:bob",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891830.042
+    },
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "ip:192.0.2.77",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891830.044
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "user",
+          "value": "bob"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "Retrieve CloudTrail activity for user bob around the CreateAccessKey event to determine whether the key creation was part of normal provisioning or suspicious post-compromise persistence.",
+        "count": 26,
+        "audit_id": "5953692c-2f1d-4d9c-9aea-5d2f80c6c046"
+      },
+      "ts": 1797891831.986
+    },
+    {
+      "kind": "verdict",
+      "detail": {
+        "disposition": "true_positive",
+        "confidence": 0.95,
+        "pivots_used": 1
+      },
+      "ts": 1797891843.786
+    }
+  ],
+  "kibana_links": [],
+  "_elapsed_s": 13.7,
+  "_model": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+  "_scenario": "console-takeover",
+  "_truth": "malicious"
+}

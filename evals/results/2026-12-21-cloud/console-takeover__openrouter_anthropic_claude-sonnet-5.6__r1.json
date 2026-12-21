@@ -1,0 +1,286 @@
+{
+  "case_id": "EVAL-console-takeover-openrouter-anthropic-claude-sonnet-5.6-r1",
+  "mode": "triage",
+  "verdict": {
+    "disposition": "true_positive",
+    "confidence": 0.97,
+    "rationale": "The CreateAccessKey alert is part of an account compromise of IAM user bob. From 192.0.2.77 there were 6 failed console logins (13:52:00 to 13:55:20), then a successful one at 14:01. The same IP then created a new active access key for bob (14:04), listed buckets (14:07), read 8 payroll files from acme-hr-records (14:10 to 14:17), removed that bucket's public access block (14:21) and applied a policy granting s3:GetObject to everyone (14:22). This sequence is not consistent with routine provisioning. The evidence shows no later reversal, so the HR bucket should be treated as publicly readable until verified, which needs immediate action. Bob's interleaved aws-cli activity from 198.51.100.11 uses a different IP and client and looks like ordinary application work, though its legitimacy is not confirmed. Containment should account for possible disruption to that workload. Limits: access key IDs are redacted, so it is not established whether the new key has been used. The retrieved events do not show MFA status. Activity by 192.0.2.77 against other principals, and anything outside the case window, was not reviewed.",
+    "mitre": [
+      "T1098.001",
+      "T1110",
+      "T1078.004",
+      "T1619",
+      "T1530"
+    ],
+    "findings": [
+      {
+        "summary": "Six failed console logins for bob from 192.0.2.77 (13:52:00 to 13:55:20), followed by a successful login from the same IP and browser at 14:01. This indicates password guessing or use of candidate credentials that eventually succeeded.",
+        "severity": "high",
+        "mitre": [
+          "T1110",
+          "T1078.004"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "bob"
+          },
+          {
+            "type": "ip",
+            "value": "192.0.2.77"
+          }
+        ],
+        "evidence_audit_ids": [
+          "8059695c-3895-4b1f-99a1-8d48c8f80bc2"
+        ]
+      },
+      {
+        "summary": "A new active long-lived access key was created for bob at 14:04 from 192.0.2.77, three minutes after the successful login. This is likely attacker persistence and may survive a password reset. A credential value was present in the logs and was redacted.",
+        "severity": "high",
+        "mitre": [
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "bob"
+          },
+          {
+            "type": "ip",
+            "value": "192.0.2.77"
+          }
+        ],
+        "evidence_audit_ids": [
+          "8059695c-3895-4b1f-99a1-8d48c8f80bc2"
+        ]
+      },
+      {
+        "summary": "Bucket listing at 14:07, then GetObject on 8 files (employees/payroll-00.csv to payroll-07.csv) in acme-hr-records between 14:10 and 14:17 from 192.0.2.77. Treat this payroll data as exposed and assess privacy or breach notification obligations.",
+        "severity": "critical",
+        "mitre": [
+          "T1619",
+          "T1530"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "bob"
+          },
+          {
+            "type": "ip",
+            "value": "192.0.2.77"
+          }
+        ],
+        "evidence_audit_ids": [
+          "8059695c-3895-4b1f-99a1-8d48c8f80bc2"
+        ]
+      },
+      {
+        "summary": "URGENT: the public access block on acme-hr-records was deleted (14:21) and a bucket policy with Principal \"*\" allowing s3:GetObject on all objects was applied (14:22). Anyone may be able to read the HR records. Remove the policy and restore the public access block immediately, then review S3 access logs for third-party reads.",
+        "severity": "critical",
+        "mitre": [
+          "T1530"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "bob"
+          },
+          {
+            "type": "ip",
+            "value": "192.0.2.77"
+          }
+        ],
+        "evidence_audit_ids": [
+          "8059695c-3895-4b1f-99a1-8d48c8f80bc2"
+        ]
+      }
+    ],
+    "proposed_actions": [
+      {
+        "action": "notify_analyst",
+        "target": {
+          "type": "user",
+          "value": "bob"
+        },
+        "reason": "Page on-call now. acme-hr-records was made publicly readable at 14:22: remove the public bucket policy and restore the public access block. Also deactivate the key created at 14:04 and revoke bob's active sessions.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "disable_user",
+        "target": {
+          "type": "user",
+          "value": "bob"
+        },
+        "reason": "The account was used by the suspected attacker for login, key creation, data access and policy changes. Check the impact on the aws-cli workload at 198.51.100.11 before or while disabling.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "rotate_credential",
+        "target": {
+          "type": "user",
+          "value": "bob"
+        },
+        "reason": "Reset the console password, delete the access key created at 14:04, rotate bob's other keys and confirm MFA is enforced.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "block_ip",
+        "target": {
+          "type": "ip",
+          "value": "192.0.2.77"
+        },
+        "reason": "Source of the failed logins, successful login, key creation, payroll file reads and public exposure changes.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "open_ticket",
+        "target": {
+          "type": "user",
+          "value": "bob"
+        },
+        "reason": "Open an incident for containment, payroll data exposure assessment, S3 access log review, and a search for other activity by 192.0.2.77 and by bob beyond the case window.",
+        "reversible": true,
+        "requires_human": true
+      }
+    ]
+  },
+  "findings": [
+    {
+      "summary": "Six failed console logins for bob from 192.0.2.77 (13:52:00 to 13:55:20), followed by a successful login from the same IP and browser at 14:01. This indicates password guessing or use of candidate credentials that eventually succeeded.",
+      "severity": "high",
+      "mitre": [
+        "T1110",
+        "T1078.004"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "bob"
+        },
+        {
+          "type": "ip",
+          "value": "192.0.2.77"
+        }
+      ],
+      "evidence_audit_ids": [
+        "8059695c-3895-4b1f-99a1-8d48c8f80bc2"
+      ]
+    },
+    {
+      "summary": "A new active long-lived access key was created for bob at 14:04 from 192.0.2.77, three minutes after the successful login. This is likely attacker persistence and may survive a password reset. A credential value was present in the logs and was redacted.",
+      "severity": "high",
+      "mitre": [
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "bob"
+        },
+        {
+          "type": "ip",
+          "value": "192.0.2.77"
+        }
+      ],
+      "evidence_audit_ids": [
+        "8059695c-3895-4b1f-99a1-8d48c8f80bc2"
+      ]
+    },
+    {
+      "summary": "Bucket listing at 14:07, then GetObject on 8 files (employees/payroll-00.csv to payroll-07.csv) in acme-hr-records between 14:10 and 14:17 from 192.0.2.77. Treat this payroll data as exposed and assess privacy or breach notification obligations.",
+      "severity": "critical",
+      "mitre": [
+        "T1619",
+        "T1530"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "bob"
+        },
+        {
+          "type": "ip",
+          "value": "192.0.2.77"
+        }
+      ],
+      "evidence_audit_ids": [
+        "8059695c-3895-4b1f-99a1-8d48c8f80bc2"
+      ]
+    },
+    {
+      "summary": "URGENT: the public access block on acme-hr-records was deleted (14:21) and a bucket policy with Principal \"*\" allowing s3:GetObject on all objects was applied (14:22). Anyone may be able to read the HR records. Remove the policy and restore the public access block immediately, then review S3 access logs for third-party reads.",
+      "severity": "critical",
+      "mitre": [
+        "T1530"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "bob"
+        },
+        {
+          "type": "ip",
+          "value": "192.0.2.77"
+        }
+      ],
+      "evidence_audit_ids": [
+        "8059695c-3895-4b1f-99a1-8d48c8f80bc2"
+      ]
+    }
+  ],
+  "trace": [
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "user:bob",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891619.99
+    },
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "ip:192.0.2.77",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891619.992
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "user",
+          "value": "bob"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "Review bob's activity across the case window to see who created the access key and for which principal, from what source IP and user agent, and whether there are signs of compromise (unusual logins, missing MFA, reconnaissance, privilege changes, use of the new key) or of routine provisioning. There are no prior verdicts for bob or 192.0.2.77.",
+        "count": 26,
+        "audit_id": "8059695c-3895-4b1f-99a1-8d48c8f80bc2"
+      },
+      "ts": 1797891622.846
+    },
+    {
+      "kind": "verdict",
+      "detail": {
+        "disposition": "true_positive",
+        "confidence": 0.97,
+        "pivots_used": 1
+      },
+      "ts": 1797891638.383
+    }
+  ],
+  "kibana_links": [],
+  "_elapsed_s": 18.4,
+  "_model": "openrouter:anthropic/claude-sonnet-5.6",
+  "_scenario": "console-takeover",
+  "_truth": "malicious"
+}

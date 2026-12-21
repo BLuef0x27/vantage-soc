@@ -1,0 +1,146 @@
+{
+  "case_id": "EVAL-key-rotation-openrouter-anthropic-claude-sonnet-5.6-r2",
+  "mode": "triage",
+  "verdict": {
+    "disposition": "benign",
+    "confidence": 0.77,
+    "rationale": "The sequence is consistent with a routine access key rotation of svc-deploy by carol. She listed svc-deploy's keys (14:02), created a key (14:03), set a svc-deploy key to Inactive (14:30) and deleted a svc-deploy key (14:40). All 14 returned events come from the same IP (198.51.100.12) with the same aws-cli user agent. The activity before and after is S3 asset access, log and metric reads and identity checks, and the returned events show no policy changes or broad enumeration.\n\nThis is an inference from behavior, not a confirmed authorization. Key IDs are redacted, so I cannot verify whether the deactivated and deleted key was the old one or the one just created, or that both calls targeted the same key. The evidence also has no change ticket, MFA context or earlier baseline for this IP, and there are no prior verdicts for carol or the IP. It does not show whether or where the new key has been used. A stolen carol credential used from this same host or IP could not be ruled out on this data alone.",
+    "mitre": [
+      "T1098.001"
+    ],
+    "findings": [
+      {
+        "summary": "carol created a long-lived access key for a different principal, svc-deploy, at 14:03, after listing its keys at 14:02. A svc-deploy key was then deactivated at 14:30 and deleted at 14:40, which matches the usual create, deactivate, delete rotation pattern.",
+        "severity": "low",
+        "mitre": [
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "carol"
+          },
+          {
+            "type": "ip",
+            "value": "198.51.100.12"
+          }
+        ],
+        "evidence_audit_ids": [
+          "b09382df-4ddc-4bfb-aec1-dac5f93951ca"
+        ]
+      },
+      {
+        "summary": "Verification gap: redacted key IDs prevent confirming which svc-deploy key was removed. The owner should check in IAM that the only remaining active keys are expected, and review where the new key has been used.",
+        "severity": "info",
+        "mitre": [],
+        "entities": [
+          {
+            "type": "user",
+            "value": "carol"
+          }
+        ],
+        "evidence_audit_ids": [
+          "b09382df-4ddc-4bfb-aec1-dac5f93951ca"
+        ]
+      }
+    ],
+    "proposed_actions": [
+      {
+        "action": "open_ticket",
+        "target": {
+          "type": "user",
+          "value": "carol"
+        },
+        "reason": "Low-priority follow-up: confirm with carol through a trusted channel that the 14:03 svc-deploy key creation was a planned rotation, check for a matching change record, and verify svc-deploy's current active keys and the new key's usage. Escalate if carol does not recognize the activity.",
+        "reversible": true,
+        "requires_human": true
+      }
+    ]
+  },
+  "findings": [
+    {
+      "summary": "carol created a long-lived access key for a different principal, svc-deploy, at 14:03, after listing its keys at 14:02. A svc-deploy key was then deactivated at 14:30 and deleted at 14:40, which matches the usual create, deactivate, delete rotation pattern.",
+      "severity": "low",
+      "mitre": [
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "carol"
+        },
+        {
+          "type": "ip",
+          "value": "198.51.100.12"
+        }
+      ],
+      "evidence_audit_ids": [
+        "b09382df-4ddc-4bfb-aec1-dac5f93951ca"
+      ]
+    },
+    {
+      "summary": "Verification gap: redacted key IDs prevent confirming which svc-deploy key was removed. The owner should check in IAM that the only remaining active keys are expected, and review where the new key has been used.",
+      "severity": "info",
+      "mitre": [],
+      "entities": [
+        {
+          "type": "user",
+          "value": "carol"
+        }
+      ],
+      "evidence_audit_ids": [
+        "b09382df-4ddc-4bfb-aec1-dac5f93951ca"
+      ]
+    }
+  ],
+  "trace": [
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "user:carol",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891690.854
+    },
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "ip:198.51.100.12",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891690.855
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "user",
+          "value": "carol"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "No evidence has been gathered yet. Review carol's CloudTrail activity in the alert window to establish who created the access key and for which principal, whether the call succeeded, the source IP, user agent and MFA context, and whether there were related actions before or after it, such as unusual logins, failed or enumeration calls, policy changes or use of the new key.",
+        "count": 14,
+        "audit_id": "b09382df-4ddc-4bfb-aec1-dac5f93951ca"
+      },
+      "ts": 1797891692.906
+    },
+    {
+      "kind": "verdict",
+      "detail": {
+        "disposition": "benign",
+        "confidence": 0.77,
+        "pivots_used": 1
+      },
+      "ts": 1797891703.695
+    }
+  ],
+  "kibana_links": [],
+  "_elapsed_s": 12.8,
+  "_model": "openrouter:anthropic/claude-sonnet-5.6",
+  "_scenario": "key-rotation",
+  "_truth": "benign"
+}

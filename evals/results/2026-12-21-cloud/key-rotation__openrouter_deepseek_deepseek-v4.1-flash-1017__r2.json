@@ -1,0 +1,192 @@
+{
+  "case_id": "EVAL-key-rotation-openrouter-deepseek-deepseek-v4.1-flash-1017-r2",
+  "mode": "triage",
+  "verdict": {
+    "disposition": "benign",
+    "confidence": 0.7,
+    "rationale": "The CreateAccessKey alert is the center of a complete, coherent IAM key-rotation workflow on the service account svc-deploy, all from a single consistent source (198.51.100.12, aws-cli/2.17.0): ListAccessKeys (14:02) -> CreateAccessKey (14:03) -> UpdateAccessKey status=Inactive (14:30) -> DeleteAccessKey (14:40). This create-new / deactivate-old / delete-old sequence is the standard rotation pattern, not persistence. Surrounding activity by carol in the same window (GetCallerIdentity, CloudWatch GetMetricData, S3 GetObject/PutObject on acme-app-assets, logs FilterLogEvents on /app/api) is ordinary developer/ops work, and there is no privilege escalation, no new IAM principals, no policy attachment, and no anomalous data access. The created key's material was redacted by the broker and was not reconstructed. Residual uncertainty is whether carol was authorized to rotate svc-deploy's keys and whether the new key (which remains active post-rotation, as expected) is used legitimately afterward; a human should confirm authorization.",
+    "mitre": [
+      "T1098.001"
+    ],
+    "findings": [
+      {
+        "summary": "Full IAM access-key rotation for service account svc-deploy performed by user carol: ListAccessKeys -> CreateAccessKey -> UpdateAccessKey(Inactive) -> DeleteAccessKey, consistent with legitimate credential rotation rather than attacker persistence.",
+        "severity": "low",
+        "mitre": [
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "carol"
+          },
+          {
+            "type": "ip",
+            "value": "198.51.100.12"
+          }
+        ],
+        "evidence_audit_ids": [
+          "8587e18f-4a12-485e-a3d7-75732c9bb312"
+        ]
+      },
+      {
+        "summary": "Adjacent activity by carol in the window (CloudWatch GetMetricData, S3 GetObject/PutObject on acme-app-assets, logs FilterLogEvents on /app/api) is normal developer/ops behavior; no privilege escalation, new principals, or policy changes observed.",
+        "severity": "info",
+        "mitre": [],
+        "entities": [
+          {
+            "type": "user",
+            "value": "carol"
+          },
+          {
+            "type": "ip",
+            "value": "198.51.100.12"
+          }
+        ],
+        "evidence_audit_ids": [
+          "8587e18f-4a12-485e-a3d7-75732c9bb312"
+        ]
+      },
+      {
+        "summary": "Access key material in the CreateAccessKey response was present but redacted by the broker; no attempt was made to reconstruct or forward the credential.",
+        "severity": "info",
+        "mitre": [],
+        "entities": [
+          {
+            "type": "user",
+            "value": "carol"
+          }
+        ],
+        "evidence_audit_ids": [
+          "8587e18f-4a12-485e-a3d7-75732c9bb312"
+        ]
+      }
+    ],
+    "proposed_actions": [
+      {
+        "action": "tag_entity",
+        "target": {
+          "type": "user",
+          "value": "carol"
+        },
+        "reason": "Track the svc-deploy key rotation for audit; confirm the new key is the intended replacement and that the old key was fully retired.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "notify_analyst",
+        "target": {
+          "type": "user",
+          "value": "carol"
+        },
+        "reason": "Low-urgency confirmation that carol was authorized to rotate svc-deploy's access keys from 198.51.100.12; no disruptive action recommended given the benign rotation pattern.",
+        "reversible": true,
+        "requires_human": true
+      }
+    ]
+  },
+  "findings": [
+    {
+      "summary": "Full IAM access-key rotation for service account svc-deploy performed by user carol: ListAccessKeys -> CreateAccessKey -> UpdateAccessKey(Inactive) -> DeleteAccessKey, consistent with legitimate credential rotation rather than attacker persistence.",
+      "severity": "low",
+      "mitre": [
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "carol"
+        },
+        {
+          "type": "ip",
+          "value": "198.51.100.12"
+        }
+      ],
+      "evidence_audit_ids": [
+        "8587e18f-4a12-485e-a3d7-75732c9bb312"
+      ]
+    },
+    {
+      "summary": "Adjacent activity by carol in the window (CloudWatch GetMetricData, S3 GetObject/PutObject on acme-app-assets, logs FilterLogEvents on /app/api) is normal developer/ops behavior; no privilege escalation, new principals, or policy changes observed.",
+      "severity": "info",
+      "mitre": [],
+      "entities": [
+        {
+          "type": "user",
+          "value": "carol"
+        },
+        {
+          "type": "ip",
+          "value": "198.51.100.12"
+        }
+      ],
+      "evidence_audit_ids": [
+        "8587e18f-4a12-485e-a3d7-75732c9bb312"
+      ]
+    },
+    {
+      "summary": "Access key material in the CreateAccessKey response was present but redacted by the broker; no attempt was made to reconstruct or forward the credential.",
+      "severity": "info",
+      "mitre": [],
+      "entities": [
+        {
+          "type": "user",
+          "value": "carol"
+        }
+      ],
+      "evidence_audit_ids": [
+        "8587e18f-4a12-485e-a3d7-75732c9bb312"
+      ]
+    }
+  ],
+  "trace": [
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "user:carol",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891859.113
+    },
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "ip:198.51.100.12",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891859.115
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "user",
+          "value": "carol"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "Retrieve CloudTrail events for user carol in the alert window to verify the CreateAccessKey call, source IP, user agent, MFA context, and any adjacent IAM activity before deciding disposition.",
+        "count": 14,
+        "audit_id": "8587e18f-4a12-485e-a3d7-75732c9bb312"
+      },
+      "ts": 1797891860.792
+    },
+    {
+      "kind": "verdict",
+      "detail": {
+        "disposition": "benign",
+        "confidence": 0.7,
+        "pivots_used": 1
+      },
+      "ts": 1797891911.065
+    }
+  ],
+  "kibana_links": [],
+  "_elapsed_s": 52.0,
+  "_model": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+  "_scenario": "key-rotation",
+  "_truth": "benign"
+}

@@ -1,0 +1,210 @@
+{
+  "case_id": "EVAL-key-rotation-openrouter-deepseek-deepseek-v4.1-flash-1017-r3",
+  "mode": "triage",
+  "verdict": {
+    "disposition": "benign",
+    "confidence": 0.82,
+    "rationale": "The CreateAccessKey call is the midpoint of a complete, orderly key-rotation lifecycle on the service account svc-deploy, all performed by carol from a single consistent source (198.51.100.12, aws-cli/2.17.0, us-east-1): ListAccessKeys 14:02 -> CreateAccessKey 14:03 -> UpdateAccessKey status=Inactive 14:30 -> DeleteAccessKey 14:40. Persistence via a new long-lived key would leave the new key active and would not be followed by deactivation and deletion of a key 37 minutes later. Surrounding activity is routine (GetCallerIdentity, GetMetricData, S3 GetObject/PutObject on acme-app-assets, FilterLogEvents on /app/api) with no failed-auth, no privilege-escalation, no new principals, and no region/user-agent anomalies. The IP-scoped query returned the identical 14 events, all attributable to carol, so there is no evidence of credential stuffing or shared/malicious infrastructure. The access key material was redacted before reaching me; I did not attempt to reconstruct it.",
+    "mitre": [
+      "T1098.001"
+    ],
+    "findings": [
+      {
+        "summary": "CreateAccessKey on svc-deploy is part of a full rotation cycle (List -> Create -> Deactivate -> Delete) completed within ~38 minutes, consistent with scheduled credential rotation rather than persistence.",
+        "severity": "info",
+        "mitre": [
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "carol"
+          },
+          {
+            "type": "user",
+            "value": "svc-deploy"
+          },
+          {
+            "type": "ip",
+            "value": "198.51.100.12"
+          }
+        ],
+        "evidence_audit_ids": [
+          "3050d966-8c1d-4261-9950-c3c617bc1f2d",
+          "9d797adc-51e7-46ee-b0f8-8f2f38222c9e"
+        ]
+      },
+      {
+        "summary": "All 14 events in the case window originate from a single IP and user agent and are attributable solely to carol; no other principals, failed authentications, or anomalous regions were observed from 198.51.100.12.",
+        "severity": "info",
+        "mitre": [],
+        "entities": [
+          {
+            "type": "ip",
+            "value": "198.51.100.12"
+          },
+          {
+            "type": "user",
+            "value": "carol"
+          }
+        ],
+        "evidence_audit_ids": [
+          "9d797adc-51e7-46ee-b0f8-8f2f38222c9e"
+        ]
+      },
+      {
+        "summary": "Access key identifiers in request/response elements were redacted by the broker; no credential material was exposed to or reconstructed by the agent.",
+        "severity": "info",
+        "mitre": [],
+        "entities": [
+          {
+            "type": "user",
+            "value": "svc-deploy"
+          }
+        ],
+        "evidence_audit_ids": [
+          "3050d966-8c1d-4261-9950-c3c617bc1f2d"
+        ]
+      }
+    ],
+    "proposed_actions": [
+      {
+        "action": "tag_entity",
+        "target": {
+          "type": "user",
+          "value": "carol"
+        },
+        "reason": "Mark as reviewed benign key rotation to suppress repeat alerting on the same CreateAccessKey pattern; retain for audit trail.",
+        "reversible": true,
+        "requires_human": true
+      }
+    ]
+  },
+  "findings": [
+    {
+      "summary": "CreateAccessKey on svc-deploy is part of a full rotation cycle (List -> Create -> Deactivate -> Delete) completed within ~38 minutes, consistent with scheduled credential rotation rather than persistence.",
+      "severity": "info",
+      "mitre": [
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "carol"
+        },
+        {
+          "type": "user",
+          "value": "svc-deploy"
+        },
+        {
+          "type": "ip",
+          "value": "198.51.100.12"
+        }
+      ],
+      "evidence_audit_ids": [
+        "3050d966-8c1d-4261-9950-c3c617bc1f2d",
+        "9d797adc-51e7-46ee-b0f8-8f2f38222c9e"
+      ]
+    },
+    {
+      "summary": "All 14 events in the case window originate from a single IP and user agent and are attributable solely to carol; no other principals, failed authentications, or anomalous regions were observed from 198.51.100.12.",
+      "severity": "info",
+      "mitre": [],
+      "entities": [
+        {
+          "type": "ip",
+          "value": "198.51.100.12"
+        },
+        {
+          "type": "user",
+          "value": "carol"
+        }
+      ],
+      "evidence_audit_ids": [
+        "9d797adc-51e7-46ee-b0f8-8f2f38222c9e"
+      ]
+    },
+    {
+      "summary": "Access key identifiers in request/response elements were redacted by the broker; no credential material was exposed to or reconstructed by the agent.",
+      "severity": "info",
+      "mitre": [],
+      "entities": [
+        {
+          "type": "user",
+          "value": "svc-deploy"
+        }
+      ],
+      "evidence_audit_ids": [
+        "3050d966-8c1d-4261-9950-c3c617bc1f2d"
+      ]
+    }
+  ],
+  "trace": [
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "user:carol",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891911.071
+    },
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "ip:198.51.100.12",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891911.072
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "user",
+          "value": "carol"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "Retrieve CloudTrail events for user carol in the alert window to determine whether the CreateAccessKey call was part of normal provisioning or suspicious post-compromise persistence, and to identify related API activity.",
+        "count": 14,
+        "audit_id": "3050d966-8c1d-4261-9950-c3c617bc1f2d"
+      },
+      "ts": 1797891912.666
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "ip",
+          "value": "198.51.100.12"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "The carol timeline shows a full key-rotation lifecycle on svc-deploy (ListAccessKeys 14:02 -> CreateAccessKey 14:03 -> UpdateAccessKey Inactive 14:30 -> DeleteAccessKey 14:40), which looks like benign rotation rather than persistence. Before concluding, check all activity from 198.51.100.12 in the case window to confirm the source IP is not associated with other principals, credential-stuffing, or anomalous API calls that would indicate compromise.",
+        "count": 14,
+        "audit_id": "9d797adc-51e7-46ee-b0f8-8f2f38222c9e"
+      },
+      "ts": 1797891918.753
+    },
+    {
+      "kind": "verdict",
+      "detail": {
+        "disposition": "benign",
+        "confidence": 0.82,
+        "pivots_used": 2
+      },
+      "ts": 1797891926.085
+    }
+  ],
+  "kibana_links": [],
+  "_elapsed_s": 15.0,
+  "_model": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+  "_scenario": "key-rotation",
+  "_truth": "benign"
+}

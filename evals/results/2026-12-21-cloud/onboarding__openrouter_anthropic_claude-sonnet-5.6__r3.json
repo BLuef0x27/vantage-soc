@@ -1,0 +1,175 @@
+{
+  "case_id": "EVAL-onboarding-openrouter-anthropic-claude-sonnet-5.6-r3",
+  "mode": "triage",
+  "verdict": {
+    "disposition": "benign",
+    "confidence": 0.75,
+    "rationale": "The evidence fits routine onboarding of a new user. From 198.51.100.10, alice created user 'dave' (tagged team=platform), added dave to the 'developers' group, created a console login with a forced password reset, and then created dave's access key, all between 14:05:00 and 14:06:30. The same source IP and aws-cli user agent appear on all 13 returned events, including activity before and after provisioning (monitoring reads, EC2 and S3 listing, and an upload of build/app.js to acme-app-assets). The returned events show no IAM enumeration, admin group or policy grants, logging changes or region hopping.\n\nThis is not confirmed. A compromised alice credential used from her own host could create a similar backdoor user. The evidence includes no change ticket or HR record, no MFA context and no baseline showing that alice normally provisions users or uses this IP. Only one hour of alice's activity was reviewed, and dave's use of the new credentials was not checked. An analyst should confirm the onboarding request with alice or the platform team through a separate channel before closing.",
+    "mitre": [
+      "T1098.001",
+      "T1136.003"
+    ],
+    "findings": [
+      {
+        "summary": "alice created IAM user 'dave' (team=platform), added it to 'developers', created a login profile with password reset required and created an active access key for it. The sequence is consistent with onboarding, but authorization is unverified.",
+        "severity": "low",
+        "mitre": [
+          "T1136.003",
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "alice"
+          },
+          {
+            "type": "user",
+            "value": "dave"
+          },
+          {
+            "type": "ip",
+            "value": "198.51.100.10"
+          }
+        ],
+        "evidence_audit_ids": [
+          "638a9c5b-c87b-4849-9610-b1260f3fb93b"
+        ]
+      },
+      {
+        "summary": "All 13 events returned for alice in the alert window share one source IP and aws-cli user agent. No obvious signs of credential compromise appear in this limited window.",
+        "severity": "info",
+        "mitre": [],
+        "entities": [
+          {
+            "type": "user",
+            "value": "alice"
+          },
+          {
+            "type": "ip",
+            "value": "198.51.100.10"
+          }
+        ],
+        "evidence_audit_ids": [
+          "638a9c5b-c87b-4849-9610-b1260f3fb93b"
+        ]
+      }
+    ],
+    "proposed_actions": [
+      {
+        "action": "open_ticket",
+        "target": {
+          "type": "user",
+          "value": "dave"
+        },
+        "reason": "Confirm that an approved onboarding request covers this user, its developers group membership, and both console and programmatic access. If none exists, escalate and consider disabling dave and rotating alice's credentials.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "tag_entity",
+        "target": {
+          "type": "user",
+          "value": "dave"
+        },
+        "reason": "Watch the new principal's first logins and access key use until onboarding is confirmed.",
+        "reversible": true,
+        "requires_human": true
+      }
+    ]
+  },
+  "findings": [
+    {
+      "summary": "alice created IAM user 'dave' (team=platform), added it to 'developers', created a login profile with password reset required and created an active access key for it. The sequence is consistent with onboarding, but authorization is unverified.",
+      "severity": "low",
+      "mitre": [
+        "T1136.003",
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "alice"
+        },
+        {
+          "type": "user",
+          "value": "dave"
+        },
+        {
+          "type": "ip",
+          "value": "198.51.100.10"
+        }
+      ],
+      "evidence_audit_ids": [
+        "638a9c5b-c87b-4849-9610-b1260f3fb93b"
+      ]
+    },
+    {
+      "summary": "All 13 events returned for alice in the alert window share one source IP and aws-cli user agent. No obvious signs of credential compromise appear in this limited window.",
+      "severity": "info",
+      "mitre": [],
+      "entities": [
+        {
+          "type": "user",
+          "value": "alice"
+        },
+        {
+          "type": "ip",
+          "value": "198.51.100.10"
+        }
+      ],
+      "evidence_audit_ids": [
+        "638a9c5b-c87b-4849-9610-b1260f3fb93b"
+      ]
+    }
+  ],
+  "trace": [
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "user:alice",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891747.015
+    },
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "ip:198.51.100.10",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891747.017
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "user",
+          "value": "alice"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "No evidence has been gathered yet. Review alice's activity across the alert window to find the CreateAccessKey event, its source IP and user agent, the target principal (own key or another user's), MFA context and success or failure. Also check for surrounding signs of compromise or routine provisioning, such as unusual logins, enumeration, privilege changes or use of the new key.",
+        "count": 13,
+        "audit_id": "638a9c5b-c87b-4849-9610-b1260f3fb93b"
+      },
+      "ts": 1797891749.486
+    },
+    {
+      "kind": "verdict",
+      "detail": {
+        "disposition": "benign",
+        "confidence": 0.75,
+        "pivots_used": 1
+      },
+      "ts": 1797891760.829
+    }
+  ],
+  "kibana_links": [],
+  "_elapsed_s": 13.8,
+  "_model": "openrouter:anthropic/claude-sonnet-5.6",
+  "_scenario": "onboarding",
+  "_truth": "benign"
+}

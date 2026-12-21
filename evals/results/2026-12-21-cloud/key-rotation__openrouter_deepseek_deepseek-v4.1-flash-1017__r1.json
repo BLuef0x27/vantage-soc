@@ -1,0 +1,174 @@
+{
+  "case_id": "EVAL-key-rotation-openrouter-deepseek-deepseek-v4.1-flash-1017-r1",
+  "mode": "triage",
+  "verdict": {
+    "disposition": "benign",
+    "confidence": 0.72,
+    "rationale": "The CreateAccessKey event is real and matches the rule, but the full lifecycle in the case window is inconsistent with persistence. User carol (single consistent source IP 198.51.100.12, single aws-cli user agent) listed keys for svc-deploy at 14:02, created a key at 14:03, then set it Inactive at 14:30 and deleted it at 14:40 \u2014 all within ~38 minutes. No API call in the window authenticates as svc-deploy; every subsequent event (S3, CloudWatch, Logs, STS) is carol's own identity, so the new key was never observed in use. This pattern is consistent with a controlled provisioning/rotation that was rolled back or a test, not an attacker retaining a persistence credential. No prior adverse verdicts exist for carol or the IP. Residual risk: an actor using carol's credentials could create-use-delete to cover tracks, but there is no evidence of use of the new key, so confidence in benign is moderate rather than high.",
+    "mitre": [
+      "T1098.001"
+    ],
+    "findings": [
+      {
+        "summary": "carol created an access key for svc-deploy, then deactivated and deleted it within ~38 minutes; the new key was never observed in use (all activity authenticates as carol). Consistent with a rolled-back provisioning/rotation rather than persistence.",
+        "severity": "low",
+        "mitre": [
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "carol"
+          },
+          {
+            "type": "user",
+            "value": "svc-deploy"
+          },
+          {
+            "type": "ip",
+            "value": "198.51.100.12"
+          }
+        ],
+        "evidence_audit_ids": [
+          "c330b8f7-1add-426b-81f2-8f281cac2ab7",
+          "d2535373-434d-4798-baf0-c509e5a33e04"
+        ]
+      },
+      {
+        "summary": "Access key material in CreateAccessKey response and request parameters was present but redacted; no credential reconstruction attempted.",
+        "severity": "info",
+        "mitre": [],
+        "entities": [
+          {
+            "type": "user",
+            "value": "svc-deploy"
+          }
+        ],
+        "evidence_audit_ids": [
+          "c330b8f7-1add-426b-81f2-8f281cac2ab7"
+        ]
+      }
+    ],
+    "proposed_actions": [
+      {
+        "action": "tag_entity",
+        "target": {
+          "type": "user",
+          "value": "carol"
+        },
+        "reason": "Record that this CreateAccessKey activity was reviewed and assessed benign (create-then-delete, no key use) for future correlation.",
+        "reversible": true,
+        "requires_human": true
+      }
+    ]
+  },
+  "findings": [
+    {
+      "summary": "carol created an access key for svc-deploy, then deactivated and deleted it within ~38 minutes; the new key was never observed in use (all activity authenticates as carol). Consistent with a rolled-back provisioning/rotation rather than persistence.",
+      "severity": "low",
+      "mitre": [
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "carol"
+        },
+        {
+          "type": "user",
+          "value": "svc-deploy"
+        },
+        {
+          "type": "ip",
+          "value": "198.51.100.12"
+        }
+      ],
+      "evidence_audit_ids": [
+        "c330b8f7-1add-426b-81f2-8f281cac2ab7",
+        "d2535373-434d-4798-baf0-c509e5a33e04"
+      ]
+    },
+    {
+      "summary": "Access key material in CreateAccessKey response and request parameters was present but redacted; no credential reconstruction attempted.",
+      "severity": "info",
+      "mitre": [],
+      "entities": [
+        {
+          "type": "user",
+          "value": "svc-deploy"
+        }
+      ],
+      "evidence_audit_ids": [
+        "c330b8f7-1add-426b-81f2-8f281cac2ab7"
+      ]
+    }
+  ],
+  "trace": [
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "user:carol",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891843.793
+    },
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "ip:198.51.100.12",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891843.794
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "user",
+          "value": "carol"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "Retrieve CloudTrail events for user carol in the case window to confirm the CreateAccessKey event, inspect the source IP/user agent/MFA context, and determine whether this is provisioning activity or post-compromise persistence.",
+        "count": 14,
+        "audit_id": "c330b8f7-1add-426b-81f2-8f281cac2ab7"
+      },
+      "ts": 1797891845.848
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "ip",
+          "value": "198.51.100.12"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "Determine whether 198.51.100.12 is used only by carol (consistent admin workstation) or by multiple principals (shared/compromised host or lateral movement), and whether the newly created svc-deploy key was ever used from this or another source.",
+        "count": 14,
+        "audit_id": "d2535373-434d-4798-baf0-c509e5a33e04"
+      },
+      "ts": 1797891850.058
+    },
+    {
+      "kind": "verdict",
+      "detail": {
+        "disposition": "benign",
+        "confidence": 0.72,
+        "pivots_used": 2
+      },
+      "ts": 1797891859.107
+    }
+  ],
+  "kibana_links": [],
+  "_elapsed_s": 15.3,
+  "_model": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+  "_scenario": "key-rotation",
+  "_truth": "benign"
+}

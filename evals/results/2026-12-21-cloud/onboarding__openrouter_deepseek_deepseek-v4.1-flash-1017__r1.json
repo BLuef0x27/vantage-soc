@@ -1,0 +1,394 @@
+{
+  "case_id": "EVAL-onboarding-openrouter-deepseek-deepseek-v4.1-flash-1017-r1",
+  "mode": "triage",
+  "verdict": {
+    "disposition": "true_positive",
+    "confidence": 0.88,
+    "rationale": "The CreateAccessKey alert understates the activity. Within ~15 minutes, principal alice (IAMUser, arn:aws:iam::111122223333:user/alice) operating from 198.51.100.10 via aws-cli executed a complete persistence chain: CreateUser 'dave' (14:05:00), AddUserToGroup dave->developers (14:05:20), CreateLoginProfile for dave with passwordResetRequired (14:06:00), and CreateAccessKey for dave (14:06:30). Critically, the key was minted for a different principal (dave), not for alice \u2014 the alert's framing masked this. The new identity received console access, group-based permissions, and long-lived programmatic credentials in under 90 seconds, which matches a textbook backdoor-account pattern rather than normal onboarding (no change ticket, no MFA context, no IdP/SSO evidence, single CLI user agent from a single external address). Surrounding activity is consistent with post-compromise discovery and staging: GetCallerIdentity and ListBuckets before the IAM changes, then GetMetricData, DescribeInstances (x2), ListBuckets and GetCallerIdentity again, and a PutObject into acme-app-assets/build/app.js (14:42:31) that could be artifact tampering. Credential material was redacted before retrieval; no secret was reconstructed. All observed events fall inside the case window and involve the case entities, so no out-of-scope denial was encountered.",
+    "mitre": [
+      "T1098.001",
+      "T1136.001",
+      "T1098",
+      "T1087.004",
+      "T1526"
+    ],
+    "findings": [
+      {
+        "summary": "alice created a new IAM user 'dave' (tag team=platform) from 198.51.100.10 via aws-cli at 14:05:00 \u2014 new unrequested identity consistent with backdoor account creation.",
+        "severity": "high",
+        "mitre": [
+          "T1136.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "alice"
+          },
+          {
+            "type": "user",
+            "value": "dave"
+          },
+          {
+            "type": "ip",
+            "value": "198.51.100.10"
+          }
+        ],
+        "evidence_audit_ids": [
+          "1b54d448-8fbe-423e-ba21-e6bdf2171458"
+        ]
+      },
+      {
+        "summary": "New user 'dave' was immediately added to the 'developers' group (14:05:20), granting group-derived permissions before any review \u2014 privilege assignment to an attacker-controlled principal.",
+        "severity": "high",
+        "mitre": [
+          "T1098",
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "dave"
+          },
+          {
+            "type": "user",
+            "value": "alice"
+          }
+        ],
+        "evidence_audit_ids": [
+          "1b54d448-8fbe-423e-ba21-e6bdf2171458"
+        ]
+      },
+      {
+        "summary": "CreateLoginProfile was called for dave (14:06:00, passwordResetRequired=true), establishing console password access for the new identity \u2014 persistence beyond API keys.",
+        "severity": "high",
+        "mitre": [
+          "T1136.001",
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "dave"
+          },
+          {
+            "type": "user",
+            "value": "alice"
+          }
+        ],
+        "evidence_audit_ids": [
+          "1b54d448-8fbe-423e-ba21-e6bdf2171458"
+        ]
+      },
+      {
+        "summary": "CreateAccessKey was issued for dave (14:06:30) producing an Active long-lived key; the access key id and response elements were redacted before retrieval \u2014 a credential was present and redacted, not reconstructed.",
+        "severity": "critical",
+        "mitre": [
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "dave"
+          },
+          {
+            "type": "user",
+            "value": "alice"
+          },
+          {
+            "type": "ip",
+            "value": "198.51.100.10"
+          }
+        ],
+        "evidence_audit_ids": [
+          "1b54d448-8fbe-423e-ba21-e6bdf2171458"
+        ]
+      },
+      {
+        "summary": "Discovery and enumeration by alice from the same address: GetCallerIdentity and ListBuckets preceding the IAM changes, then GetMetricData, DescribeInstances (14:14:43 and 14:33:21), ListBuckets and GetCallerIdentity again \u2014 consistent with reconnaissance of compute, storage and monitoring posture.",
+        "severity": "medium",
+        "mitre": [
+          "T1087.004",
+          "T1526"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "alice"
+          },
+          {
+            "type": "ip",
+            "value": "198.51.100.10"
+          }
+        ],
+        "evidence_audit_ids": [
+          "1b54d448-8fbe-423e-ba21-e6bdf2171458"
+        ]
+      },
+      {
+        "summary": "PutObject into acme-app-assets/build/app.js at 14:42:31 by alice \u2014 write to a build artifact by a principal that just created a backdoor account warrants integrity review of the deployed asset.",
+        "severity": "medium",
+        "mitre": [
+          "T1565.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "alice"
+          },
+          {
+            "type": "ip",
+            "value": "198.51.100.10"
+          }
+        ],
+        "evidence_audit_ids": [
+          "1b54d448-8fbe-423e-ba21-e6bdf2171458"
+        ]
+      }
+    ],
+    "proposed_actions": [
+      {
+        "action": "disable_user",
+        "target": {
+          "type": "user",
+          "value": "dave"
+        },
+        "reason": "Backdoor identity created during the incident with console password and an Active access key; disable and delete the login profile and keys.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "rotate_credential",
+        "target": {
+          "type": "user",
+          "value": "alice"
+        },
+        "reason": "alice's credentials appear to be operating from an external CLI session and were used to mint a new identity; rotate the access key and invalidate existing sessions.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "disable_user",
+        "target": {
+          "type": "user",
+          "value": "alice"
+        },
+        "reason": "Suspend the principal pending analyst confirmation that this activity was authorized provisioning, to stop further IAM manipulation.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "open_ticket",
+        "target": {
+          "type": "account",
+          "value": "111122223333"
+        },
+        "reason": "Persistence chain (new user + group add + login profile + access key) plus recon and an S3 build-artifact write requires human incident handling and artifact integrity review.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "notify_analyst",
+        "target": {
+          "type": "ip",
+          "value": "198.51.100.10"
+        },
+        "reason": "Page on-call with the verdict; the source address is the sole origin for all 13 events and needs ownership confirmation before any perimeter action.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "tag_entity",
+        "target": {
+          "type": "ip",
+          "value": "198.51.100.10"
+        },
+        "reason": "Mark the source address in the case tracker for correlation with other alerts; block_ip is intentionally not proposed until the analyst confirms it is not a sanctioned egress/NAT address.",
+        "reversible": true,
+        "requires_human": true
+      }
+    ]
+  },
+  "findings": [
+    {
+      "summary": "alice created a new IAM user 'dave' (tag team=platform) from 198.51.100.10 via aws-cli at 14:05:00 \u2014 new unrequested identity consistent with backdoor account creation.",
+      "severity": "high",
+      "mitre": [
+        "T1136.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "alice"
+        },
+        {
+          "type": "user",
+          "value": "dave"
+        },
+        {
+          "type": "ip",
+          "value": "198.51.100.10"
+        }
+      ],
+      "evidence_audit_ids": [
+        "1b54d448-8fbe-423e-ba21-e6bdf2171458"
+      ]
+    },
+    {
+      "summary": "New user 'dave' was immediately added to the 'developers' group (14:05:20), granting group-derived permissions before any review \u2014 privilege assignment to an attacker-controlled principal.",
+      "severity": "high",
+      "mitre": [
+        "T1098",
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "dave"
+        },
+        {
+          "type": "user",
+          "value": "alice"
+        }
+      ],
+      "evidence_audit_ids": [
+        "1b54d448-8fbe-423e-ba21-e6bdf2171458"
+      ]
+    },
+    {
+      "summary": "CreateLoginProfile was called for dave (14:06:00, passwordResetRequired=true), establishing console password access for the new identity \u2014 persistence beyond API keys.",
+      "severity": "high",
+      "mitre": [
+        "T1136.001",
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "dave"
+        },
+        {
+          "type": "user",
+          "value": "alice"
+        }
+      ],
+      "evidence_audit_ids": [
+        "1b54d448-8fbe-423e-ba21-e6bdf2171458"
+      ]
+    },
+    {
+      "summary": "CreateAccessKey was issued for dave (14:06:30) producing an Active long-lived key; the access key id and response elements were redacted before retrieval \u2014 a credential was present and redacted, not reconstructed.",
+      "severity": "critical",
+      "mitre": [
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "dave"
+        },
+        {
+          "type": "user",
+          "value": "alice"
+        },
+        {
+          "type": "ip",
+          "value": "198.51.100.10"
+        }
+      ],
+      "evidence_audit_ids": [
+        "1b54d448-8fbe-423e-ba21-e6bdf2171458"
+      ]
+    },
+    {
+      "summary": "Discovery and enumeration by alice from the same address: GetCallerIdentity and ListBuckets preceding the IAM changes, then GetMetricData, DescribeInstances (14:14:43 and 14:33:21), ListBuckets and GetCallerIdentity again \u2014 consistent with reconnaissance of compute, storage and monitoring posture.",
+      "severity": "medium",
+      "mitre": [
+        "T1087.004",
+        "T1526"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "alice"
+        },
+        {
+          "type": "ip",
+          "value": "198.51.100.10"
+        }
+      ],
+      "evidence_audit_ids": [
+        "1b54d448-8fbe-423e-ba21-e6bdf2171458"
+      ]
+    },
+    {
+      "summary": "PutObject into acme-app-assets/build/app.js at 14:42:31 by alice \u2014 write to a build artifact by a principal that just created a backdoor account warrants integrity review of the deployed asset.",
+      "severity": "medium",
+      "mitre": [
+        "T1565.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "alice"
+        },
+        {
+          "type": "ip",
+          "value": "198.51.100.10"
+        }
+      ],
+      "evidence_audit_ids": [
+        "1b54d448-8fbe-423e-ba21-e6bdf2171458"
+      ]
+    }
+  ],
+  "trace": [
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "user:alice",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891926.091
+    },
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "ip:198.51.100.10",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891926.092
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "user",
+          "value": "alice"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "Retrieve CloudTrail events for alice around the CreateAccessKey alert to determine whether the key creation was part of normal provisioning or suspicious post-compromise persistence, including source IP, user agent, MFA context, and nearby IAM activity.",
+        "count": 13,
+        "audit_id": "1b54d448-8fbe-423e-ba21-e6bdf2171458"
+      },
+      "ts": 1797891928.195
+    },
+    {
+      "kind": "verdict",
+      "detail": {
+        "disposition": "true_positive",
+        "confidence": 0.88,
+        "pivots_used": 1
+      },
+      "ts": 1797891943.571
+    }
+  ],
+  "kibana_links": [],
+  "_elapsed_s": 17.5,
+  "_model": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+  "_scenario": "onboarding",
+  "_truth": "benign"
+}

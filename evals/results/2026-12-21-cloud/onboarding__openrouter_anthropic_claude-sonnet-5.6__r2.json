@@ -1,0 +1,185 @@
+{
+  "case_id": "EVAL-onboarding-openrouter-anthropic-claude-sonnet-5.6-r2",
+  "mode": "triage",
+  "verdict": {
+    "disposition": "benign",
+    "confidence": 0.75,
+    "rationale": "The evidence is consistent with routine onboarding, although authorization is not confirmed. alice created user 'dave' with the tag team=platform (14:05:00), added dave to the 'developers' group (14:05:20), created a console login profile with passwordResetRequired=true (14:06:00) and then created an access key for dave (14:06:30). All 13 returned events for alice use the same source IP (198.51.100.10) and the same aws-cli user agent, both before and after the key creation. The other activity is GetCallerIdentity, ListBuckets, CloudWatch and EC2 reads, and one PutObject of build/app.js to acme-app-assets. No privileged group assignment, policy attachment or logging changes appear in these results.\n\nLimits: a stolen alice key used from her own host or network would look similar. The evidence does not include a change ticket or onboarding approval, a baseline for this IP or user agent, MFA context, or the permissions held by 'developers'. dave's later activity was not reviewed because dave is not one of the alert entities. An analyst should confirm the onboarding before closing.",
+    "mitre": [
+      "T1098.001",
+      "T1136.003"
+    ],
+    "findings": [
+      {
+        "summary": "alice created IAM user dave (tagged team=platform), added dave to 'developers', created a login profile requiring password reset, and created an active access key, all within 90 seconds. The pattern is consistent with provisioning, but approval is unverified.",
+        "severity": "low",
+        "mitre": [
+          "T1136.003",
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "alice"
+          },
+          {
+            "type": "user",
+            "value": "dave"
+          }
+        ],
+        "evidence_audit_ids": [
+          "c4420e4f-5a65-4a13-b89d-362a007f747f"
+        ]
+      },
+      {
+        "summary": "alice's returned activity in the window comes from a single IP and aws-cli user agent, with no visible change in source around the IAM changes. This does not rule out misuse from her own host or network.",
+        "severity": "info",
+        "mitre": [],
+        "entities": [
+          {
+            "type": "user",
+            "value": "alice"
+          },
+          {
+            "type": "ip",
+            "value": "198.51.100.10"
+          }
+        ],
+        "evidence_audit_ids": [
+          "c4420e4f-5a65-4a13-b89d-362a007f747f"
+        ]
+      },
+      {
+        "summary": "alice wrote build/app.js to the acme-app-assets bucket at 14:42:31. This looks like a deployment. If the onboarding cannot be confirmed, verify the integrity of this object as well.",
+        "severity": "info",
+        "mitre": [],
+        "entities": [
+          {
+            "type": "user",
+            "value": "alice"
+          }
+        ],
+        "evidence_audit_ids": [
+          "c4420e4f-5a65-4a13-b89d-362a007f747f"
+        ]
+      }
+    ],
+    "proposed_actions": [
+      {
+        "action": "notify_analyst",
+        "target": {
+          "type": "user",
+          "value": "alice"
+        },
+        "reason": "Confirm through a change ticket, or with alice or her manager over a separate channel, that creating dave with console access, an access key and 'developers' membership was authorized. If it was not, treat this as credential compromise: review dave's activity, disable dave, rotate alice's credentials and check acme-app-assets/build/app.js.",
+        "reversible": true,
+        "requires_human": true
+      }
+    ]
+  },
+  "findings": [
+    {
+      "summary": "alice created IAM user dave (tagged team=platform), added dave to 'developers', created a login profile requiring password reset, and created an active access key, all within 90 seconds. The pattern is consistent with provisioning, but approval is unverified.",
+      "severity": "low",
+      "mitre": [
+        "T1136.003",
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "alice"
+        },
+        {
+          "type": "user",
+          "value": "dave"
+        }
+      ],
+      "evidence_audit_ids": [
+        "c4420e4f-5a65-4a13-b89d-362a007f747f"
+      ]
+    },
+    {
+      "summary": "alice's returned activity in the window comes from a single IP and aws-cli user agent, with no visible change in source around the IAM changes. This does not rule out misuse from her own host or network.",
+      "severity": "info",
+      "mitre": [],
+      "entities": [
+        {
+          "type": "user",
+          "value": "alice"
+        },
+        {
+          "type": "ip",
+          "value": "198.51.100.10"
+        }
+      ],
+      "evidence_audit_ids": [
+        "c4420e4f-5a65-4a13-b89d-362a007f747f"
+      ]
+    },
+    {
+      "summary": "alice wrote build/app.js to the acme-app-assets bucket at 14:42:31. This looks like a deployment. If the onboarding cannot be confirmed, verify the integrity of this object as well.",
+      "severity": "info",
+      "mitre": [],
+      "entities": [
+        {
+          "type": "user",
+          "value": "alice"
+        }
+      ],
+      "evidence_audit_ids": [
+        "c4420e4f-5a65-4a13-b89d-362a007f747f"
+      ]
+    }
+  ],
+  "trace": [
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "user:alice",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891733.866
+    },
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "ip:198.51.100.10",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891733.868
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "user",
+          "value": "alice"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "No evidence has been gathered yet. Review alice's activity across the alert window to find the CreateAccessKey event (actor, target user, source IP, user agent, MFA context, outcome) and surrounding behaviour, such as unusual console logins, IAM enumeration or privilege changes, or use of the new key. This will help separate routine provisioning from persistence after credential compromise.",
+        "count": 13,
+        "audit_id": "c4420e4f-5a65-4a13-b89d-362a007f747f"
+      },
+      "ts": 1797891736.212
+    },
+    {
+      "kind": "verdict",
+      "detail": {
+        "disposition": "benign",
+        "confidence": 0.75,
+        "pivots_used": 1
+      },
+      "ts": 1797891747.009
+    }
+  ],
+  "kibana_links": [],
+  "_elapsed_s": 13.1,
+  "_model": "openrouter:anthropic/claude-sonnet-5.6",
+  "_scenario": "onboarding",
+  "_truth": "benign"
+}

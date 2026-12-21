@@ -1,0 +1,172 @@
+{
+  "case_id": "EVAL-key-rotation-openrouter-anthropic-claude-sonnet-5.6-r1",
+  "mode": "triage",
+  "verdict": {
+    "disposition": "benign",
+    "confidence": 0.77,
+    "rationale": "The CreateAccessKey event looks like a routine rotation of svc-deploy's access key by carol. The sequence was ListAccessKeys (14:02), CreateAccessKey (14:03), UpdateAccessKey to Inactive (14:30) and DeleteAccessKey (14:40), all for svc-deploy. All 14 events use the same source IP and AWS CLI user agent, including the activity before the key was created (S3 asset reads and a build upload, CloudWatch metrics). Later S3 and log reads continue in the same pattern. The returned events show no error codes, policy or privilege changes, new users or login profile changes.\n\nLimits on this conclusion:\n1. Key IDs are redacted, so I cannot confirm that the deactivated and deleted key was the old one rather than the new one. If the old key was removed, this is a normal rotation. If the new key was removed, the change was reverted.\n2. The evidence does not show where or whether the new svc-deploy key was used. I queried only carol and the source IP, and svc-deploy is not a listed case entity.\n3. There is no change ticket, MFA context or prior history for carol or the IP. A consistent IP and user agent do not by themselves rule out misuse of carol's credentials or workstation.",
+    "mitre": [
+      "T1098.001"
+    ],
+    "findings": [
+      {
+        "summary": "carol listed svc-deploy's access keys, created a new one, set a svc-deploy key to Inactive 27 minutes later and deleted a svc-deploy key 10 minutes after that. This is consistent with key rotation. Redaction prevents confirming from this evidence which key was deactivated and deleted.",
+        "severity": "low",
+        "mitre": [
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "carol"
+          },
+          {
+            "type": "ip",
+            "value": "198.51.100.12"
+          }
+        ],
+        "evidence_audit_ids": [
+          "83c0071c-1c6b-4eb5-96b5-25a700558b0a"
+        ]
+      },
+      {
+        "summary": "The source IP query returned 14 events, all attributed to carol with the same AWS CLI user agent. It showed no other principal, including svc-deploy, using this IP during the alert window.",
+        "severity": "info",
+        "mitre": [],
+        "entities": [
+          {
+            "type": "ip",
+            "value": "198.51.100.12"
+          },
+          {
+            "type": "user",
+            "value": "carol"
+          }
+        ],
+        "evidence_audit_ids": [
+          "8683e075-f5d7-46a8-b59a-2e2da381413f"
+        ]
+      }
+    ],
+    "proposed_actions": [
+      {
+        "action": "open_ticket",
+        "target": {
+          "type": "user",
+          "value": "carol"
+        },
+        "reason": "Low-priority check: confirm with carol or change records that the svc-deploy rotation was planned. Using unredacted CloudTrail, confirm that the deactivated and deleted key ID is the old one, not the one created at 14:03. Also check where the new key has been used.",
+        "reversible": true,
+        "requires_human": true
+      }
+    ]
+  },
+  "findings": [
+    {
+      "summary": "carol listed svc-deploy's access keys, created a new one, set a svc-deploy key to Inactive 27 minutes later and deleted a svc-deploy key 10 minutes after that. This is consistent with key rotation. Redaction prevents confirming from this evidence which key was deactivated and deleted.",
+      "severity": "low",
+      "mitre": [
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "carol"
+        },
+        {
+          "type": "ip",
+          "value": "198.51.100.12"
+        }
+      ],
+      "evidence_audit_ids": [
+        "83c0071c-1c6b-4eb5-96b5-25a700558b0a"
+      ]
+    },
+    {
+      "summary": "The source IP query returned 14 events, all attributed to carol with the same AWS CLI user agent. It showed no other principal, including svc-deploy, using this IP during the alert window.",
+      "severity": "info",
+      "mitre": [],
+      "entities": [
+        {
+          "type": "ip",
+          "value": "198.51.100.12"
+        },
+        {
+          "type": "user",
+          "value": "carol"
+        }
+      ],
+      "evidence_audit_ids": [
+        "8683e075-f5d7-46a8-b59a-2e2da381413f"
+      ]
+    }
+  ],
+  "trace": [
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "user:carol",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891673.823
+    },
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "ip:198.51.100.12",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891673.825
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "user",
+          "value": "carol"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "No evidence has been gathered yet. Review carol's activity in the alert window to find the CreateAccessKey event (source IP, target user of the new key, user agent, MFA context, outcome) and any surrounding signs of compromise or routine provisioning, such as unusual console logins, reconnaissance calls, privilege changes or use of the new key.",
+        "count": 14,
+        "audit_id": "83c0071c-1c6b-4eb5-96b5-25a700558b0a"
+      },
+      "ts": 1797891675.785
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "ip",
+          "value": "198.51.100.12"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "carol's activity resembles a rotation of svc-deploy's key (list, create, deactivate, delete) from one IP and user agent, mixed with routine app operations. The key IDs are redacted, so it is unclear whether the deactivated and deleted key was the old one or the new one. Querying the source IP within the case window checks whether other principals, including svc-deploy, were active from it, whether the new key was used, and whether there were failed or suspicious calls that the user-scoped query would not show.",
+        "count": 14,
+        "audit_id": "8683e075-f5d7-46a8-b59a-2e2da381413f"
+      },
+      "ts": 1797891680.564
+    },
+    {
+      "kind": "verdict",
+      "detail": {
+        "disposition": "benign",
+        "confidence": 0.77,
+        "pivots_used": 2
+      },
+      "ts": 1797891690.848
+    }
+  ],
+  "kibana_links": [],
+  "_elapsed_s": 17.0,
+  "_model": "openrouter:anthropic/claude-sonnet-5.6",
+  "_scenario": "key-rotation",
+  "_truth": "benign"
+}

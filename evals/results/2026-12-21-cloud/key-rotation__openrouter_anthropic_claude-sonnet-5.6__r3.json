@@ -1,0 +1,146 @@
+{
+  "case_id": "EVAL-key-rotation-openrouter-anthropic-claude-sonnet-5.6-r3",
+  "mode": "triage",
+  "verdict": {
+    "disposition": "benign",
+    "confidence": 0.75,
+    "rationale": "The activity is consistent with a routine access key rotation for svc-deploy by carol. She listed svc-deploy's keys (14:02), created a new key (14:03), set a svc-deploy key to Inactive (14:30) and deleted a svc-deploy key (14:40). All 14 returned events use the same source IP and aws-cli user agent. The surrounding activity (identity checks, CloudWatch metrics and logs, reads and a build upload in acme-app-assets) looks like ordinary development or operations work. The returned events show no policy or privilege changes, logging tampering or broad enumeration. Limits on this conclusion: (1) Key IDs are redacted, so I cannot confirm that the deactivated and deleted key was the old one rather than the newly created one. (2) The query covered carol's activity, so it does not show whether or from where the new svc-deploy key has been used. svc-deploy is not a case entity, so I did not query it. (3) No change ticket, MFA or sign-in context, or historical baseline for this IP was available. A consistent IP and user agent alone would not rule out misuse of carol's credentials or host. An analyst should confirm the rotation with carol or a change record.",
+    "mitre": [
+      "T1098.001"
+    ],
+    "findings": [
+      {
+        "summary": "carol created a new access key for the service principal svc-deploy at 14:03 UTC, after listing its keys at 14:02. The response shows the new key as Active.",
+        "severity": "low",
+        "mitre": [
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "carol"
+          },
+          {
+            "type": "ip",
+            "value": "198.51.100.12"
+          }
+        ],
+        "evidence_audit_ids": [
+          "b75594b0-3b9f-49bd-b663-601a263e8d57"
+        ]
+      },
+      {
+        "summary": "A svc-deploy access key was set to Inactive at 14:30 and a svc-deploy key was deleted at 14:40, matching a create, deactivate, delete rotation sequence. Redaction prevents confirming which key IDs were affected.",
+        "severity": "info",
+        "mitre": [],
+        "entities": [
+          {
+            "type": "user",
+            "value": "carol"
+          }
+        ],
+        "evidence_audit_ids": [
+          "b75594b0-3b9f-49bd-b663-601a263e8d57"
+        ]
+      }
+    ],
+    "proposed_actions": [
+      {
+        "action": "open_ticket",
+        "target": {
+          "type": "user",
+          "value": "carol"
+        },
+        "reason": "Confirm with carol or a change record that the svc-deploy key rotation was intended. In CloudTrail or IAM, check that the deactivated and deleted key was the old one, and review use of the new svc-deploy key for unexpected source IPs or actions. If the rotation cannot be confirmed, escalate and consider rotating the affected credentials.",
+        "reversible": true,
+        "requires_human": true
+      }
+    ]
+  },
+  "findings": [
+    {
+      "summary": "carol created a new access key for the service principal svc-deploy at 14:03 UTC, after listing its keys at 14:02. The response shows the new key as Active.",
+      "severity": "low",
+      "mitre": [
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "carol"
+        },
+        {
+          "type": "ip",
+          "value": "198.51.100.12"
+        }
+      ],
+      "evidence_audit_ids": [
+        "b75594b0-3b9f-49bd-b663-601a263e8d57"
+      ]
+    },
+    {
+      "summary": "A svc-deploy access key was set to Inactive at 14:30 and a svc-deploy key was deleted at 14:40, matching a create, deactivate, delete rotation sequence. Redaction prevents confirming which key IDs were affected.",
+      "severity": "info",
+      "mitre": [],
+      "entities": [
+        {
+          "type": "user",
+          "value": "carol"
+        }
+      ],
+      "evidence_audit_ids": [
+        "b75594b0-3b9f-49bd-b663-601a263e8d57"
+      ]
+    }
+  ],
+  "trace": [
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "user:carol",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891703.701
+    },
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "ip:198.51.100.12",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891703.703
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "user",
+          "value": "carol"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "No evidence gathered yet. Review carol's activity across the alert window to find who made the CreateAccessKey call and for which principal, the source IP and user agent, the sign-in and MFA context, whether the call succeeded, and any preceding auth anomalies or follow-on activity (policy changes, use of the new key, enumeration, logging tampering).",
+        "count": 14,
+        "audit_id": "b75594b0-3b9f-49bd-b663-601a263e8d57"
+      },
+      "ts": 1797891706.026
+    },
+    {
+      "kind": "verdict",
+      "detail": {
+        "disposition": "benign",
+        "confidence": 0.75,
+        "pivots_used": 1
+      },
+      "ts": 1797891719.114
+    }
+  ],
+  "kibana_links": [],
+  "_elapsed_s": 15.4,
+  "_model": "openrouter:anthropic/claude-sonnet-5.6",
+  "_scenario": "key-rotation",
+  "_truth": "benign"
+}

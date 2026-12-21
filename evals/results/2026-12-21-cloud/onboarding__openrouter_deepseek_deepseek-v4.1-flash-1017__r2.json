@@ -1,0 +1,243 @@
+{
+  "case_id": "EVAL-onboarding-openrouter-deepseek-deepseek-v4.1-flash-1017-r2",
+  "mode": "triage",
+  "verdict": {
+    "disposition": "escalate",
+    "confidence": 0.75,
+    "rationale": "Within a 90-second window, user alice created a new IAM user 'dave', added dave to the 'developers' group, created a console login profile, and created an active access key. This tightly clustered account-manipulation chain is a classic persistence/backdoor pattern (T1098.001, T1136.003). It could be legitimate onboarding, but there is no prior context, no activity from dave yet, and all actions originate from a single IP and CLI user agent. Human verification with alice/the platform team is required before concluding benign provisioning.",
+    "mitre": [
+      "T1098.001",
+      "T1136.003"
+    ],
+    "findings": [
+      {
+        "summary": "alice created IAM user 'dave', added dave to the 'developers' group, created a login profile, and created an active access key within 90 seconds from 198.51.100.10.",
+        "severity": "high",
+        "mitre": [
+          "T1098.001",
+          "T1136.003"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "alice"
+          },
+          {
+            "type": "user",
+            "value": "dave"
+          },
+          {
+            "type": "ip",
+            "value": "198.51.100.10"
+          }
+        ],
+        "evidence_audit_ids": [
+          "41f97d86-ba01-4509-8fd1-f36919c96fb6",
+          "f4d14d54-8bf6-4ad5-b8a7-02198a0d3c4f"
+        ]
+      },
+      {
+        "summary": "No activity from the newly created user 'dave' was observed in the case window, suggesting the account may be staged for later use rather than immediately used for normal work.",
+        "severity": "medium",
+        "mitre": [
+          "T1078.004"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "dave"
+          }
+        ],
+        "evidence_audit_ids": [
+          "41f97d86-ba01-4509-8fd1-f36919c96fb6",
+          "f4d14d54-8bf6-4ad5-b8a7-02198a0d3c4f"
+        ]
+      },
+      {
+        "summary": "All observed activity in the window comes from a single source IP and CLI user agent, with no other principals seen; this is consistent with either automated provisioning or attacker tooling and warrants verification.",
+        "severity": "medium",
+        "mitre": [],
+        "entities": [
+          {
+            "type": "ip",
+            "value": "198.51.100.10"
+          }
+        ],
+        "evidence_audit_ids": [
+          "41f97d86-ba01-4509-8fd1-f36919c96fb6",
+          "f4d14d54-8bf6-4ad5-b8a7-02198a0d3c4f"
+        ]
+      }
+    ],
+    "proposed_actions": [
+      {
+        "action": "disable_user",
+        "target": {
+          "type": "user",
+          "value": "dave"
+        },
+        "reason": "Newly created IAM user with console login and active access key, likely a persistence backdoor; disable pending human verification.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "rotate_credential",
+        "target": {
+          "type": "user",
+          "value": "alice"
+        },
+        "reason": "Actor account may be compromised; rotate alice's access keys and credentials after verifying the activity.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "open_ticket",
+        "target": {
+          "type": "user",
+          "value": "alice"
+        },
+        "reason": "Escalate for human review of the IAM account-creation chain and confirmation of whether this was legitimate onboarding.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "notify_analyst",
+        "target": {
+          "type": "user",
+          "value": "alice"
+        },
+        "reason": "Notify the on-call analyst with the verdict and evidence links for immediate follow-up.",
+        "reversible": true,
+        "requires_human": true
+      }
+    ]
+  },
+  "findings": [
+    {
+      "summary": "alice created IAM user 'dave', added dave to the 'developers' group, created a login profile, and created an active access key within 90 seconds from 198.51.100.10.",
+      "severity": "high",
+      "mitre": [
+        "T1098.001",
+        "T1136.003"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "alice"
+        },
+        {
+          "type": "user",
+          "value": "dave"
+        },
+        {
+          "type": "ip",
+          "value": "198.51.100.10"
+        }
+      ],
+      "evidence_audit_ids": [
+        "41f97d86-ba01-4509-8fd1-f36919c96fb6",
+        "f4d14d54-8bf6-4ad5-b8a7-02198a0d3c4f"
+      ]
+    },
+    {
+      "summary": "No activity from the newly created user 'dave' was observed in the case window, suggesting the account may be staged for later use rather than immediately used for normal work.",
+      "severity": "medium",
+      "mitre": [
+        "T1078.004"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "dave"
+        }
+      ],
+      "evidence_audit_ids": [
+        "41f97d86-ba01-4509-8fd1-f36919c96fb6",
+        "f4d14d54-8bf6-4ad5-b8a7-02198a0d3c4f"
+      ]
+    },
+    {
+      "summary": "All observed activity in the window comes from a single source IP and CLI user agent, with no other principals seen; this is consistent with either automated provisioning or attacker tooling and warrants verification.",
+      "severity": "medium",
+      "mitre": [],
+      "entities": [
+        {
+          "type": "ip",
+          "value": "198.51.100.10"
+        }
+      ],
+      "evidence_audit_ids": [
+        "41f97d86-ba01-4509-8fd1-f36919c96fb6",
+        "f4d14d54-8bf6-4ad5-b8a7-02198a0d3c4f"
+      ]
+    }
+  ],
+  "trace": [
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "user:alice",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891943.576
+    },
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "ip:198.51.100.10",
+        "prior_verdicts": 0
+      },
+      "ts": 1797891943.578
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "user",
+          "value": "alice"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "Inspect all CloudTrail activity by user alice around the CreateAccessKey event to determine whether the key creation was part of normal provisioning or anomalous persistence activity, including source IP, MFA context, user agent, and adjacent IAM changes.",
+        "count": 13,
+        "audit_id": "41f97d86-ba01-4509-8fd1-f36919c96fb6"
+      },
+      "ts": 1797891946.211
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "ip",
+          "value": "198.51.100.10"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "The alice-scoped view shows a full account-provisioning chain from this IP (CreateUser 'dave' \u2192 AddUserToGroup developers \u2192 CreateLoginProfile \u2192 CreateAccessKey). Querying all activity from 198.51.100.10 in the same window will reveal whether this is shared corporate egress used by many legitimate principals (supports benign onboarding) or infrastructure exclusive to this chain, and whether the newly created 'dave' identity is already active from it.",
+        "count": 13,
+        "audit_id": "f4d14d54-8bf6-4ad5-b8a7-02198a0d3c4f"
+      },
+      "ts": 1797891961.427
+    },
+    {
+      "kind": "verdict",
+      "detail": {
+        "disposition": "escalate",
+        "confidence": 0.75,
+        "pivots_used": 2
+      },
+      "ts": 1797891973.844
+    }
+  ],
+  "kibana_links": [],
+  "_elapsed_s": 30.3,
+  "_model": "openrouter:deepseek/deepseek-v4.1-flash-1017",
+  "_scenario": "onboarding",
+  "_truth": "benign"
+}
