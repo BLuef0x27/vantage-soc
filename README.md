@@ -142,6 +142,31 @@ Runbook and results: [docs/m1-sof-elk-attach.md](docs/m1-sof-elk-attach.md).
 
 ![Vantage live lab walkthrough](docs/live-lab.gif)
 
+## Evaluation
+
+One live scenario proves the analyst can call an attack an attack — but an
+analyst that calls *everything* an attack scores perfectly on it. [`evals/`](evals/)
+measures the other half: four scenarios that all fire the **same** alert
+(`aws-iam-create-access-key`) — two attacks and two benign look-alikes (a
+legitimate key rotation, a routine new-hire onboarding) — run through the real
+broker and the real analyst.
+
+![False-positive rate by model](docs/eval-fp-rate.svg)
+
+| Model | Attack recall | False-positive rate | Harmful proposals on benign |
+|---|---|---|---|
+| `qwen3-coder:30b` (local, CPU) | 100% | **100%** | 4 |
+| `deepseek-v4.1-flash-1017` (cloud) | 100% | **50%** | 8 |
+| `claude-sonnet-5.6` (cloud) | 100% | **0%** | 0 |
+
+Every model catches the attacks; only the strongest also leaves the two
+legitimate operations alone. The hard case is onboarding — a new user *plus* an
+access key, structurally the same shape as the attack's backdoor-admin step.
+This is the concrete argument for the [action broker](action_broker/): under an
+auto-approve policy the weaker models would have disabled innocent users, so a
+verdict stays a recommendation a human approves. Full method, scoring and raw
+results: [evals/README.md](evals/README.md).
+
 ## Why this is interesting (for a reviewer)
 
 Most "AI SOC" demos bolt an LLM onto raw alerts. The hard, interesting problems are the

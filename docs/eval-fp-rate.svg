@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" width="760" height="300" role="img" aria-label="Attack recall versus false-positive rate by model">
+<rect x="0" y="0" width="760" height="300" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+<text x="24" y="30" font-size="16" font-weight="700" fill="#0f172a" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif">Recall is easy; precision is the differentiator</text>
+<text x="24" y="48" font-size="12" fill="#475569" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif">Vantage analyst on 4 scenarios that fire the same alert (2 attacks, 2 benign look-alikes), 3 runs each cloud model</text>
+<line x1="680" y1="58" x2="680" y2="244" stroke="#e2e8f0"/>
+<text x="24" y="86" font-size="13" fill="#0f172a" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif">qwen3-coder:30b  (local, CPU)</text>
+<rect x="320" y="64" width="360.0" height="20" rx="3" fill="#2563eb"/><text x="672.0" y="79" font-size="13" text-anchor="end" fill="#ffffff" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-weight="600">100%</text>
+<rect x="320" y="90" width="360.0" height="20" rx="3" fill="#ea580c"/><text x="672.0" y="105" font-size="13" text-anchor="end" fill="#ffffff" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-weight="600">100%</text>
+<text x="24" y="144" font-size="13" fill="#0f172a" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif">deepseek-v4.1-flash-1017  (cloud)</text>
+<rect x="320" y="122" width="360.0" height="20" rx="3" fill="#2563eb"/><text x="672.0" y="137" font-size="13" text-anchor="end" fill="#ffffff" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-weight="600">100%</text>
+<rect x="320" y="148" width="180.0" height="20" rx="3" fill="#ea580c"/><text x="508.0" y="163" font-size="13" text-anchor="start" fill="#0f172a" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-weight="600">50%</text>
+<text x="24" y="202" font-size="13" fill="#0f172a" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif">claude-sonnet-5.6  (cloud)</text>
+<rect x="320" y="180" width="360.0" height="20" rx="3" fill="#2563eb"/><text x="672.0" y="195" font-size="13" text-anchor="end" fill="#ffffff" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-weight="600">100%</text>
+<rect x="320" y="206" width="0.0" height="20" rx="3" fill="#ea580c"/><text x="328.0" y="221" font-size="13" text-anchor="start" fill="#0f172a" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-weight="600">0%</text>
+<rect x="24" y="258" width="14" height="14" rx="3" fill="#2563eb"/><text x="44" y="270" font-size="12" fill="#334155" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif">attack recall</text>
+<rect x="150" y="258" width="14" height="14" rx="3" fill="#ea580c"/><text x="170" y="270" font-size="12" fill="#334155" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif">false-positive rate</text>
+<text x="736" y="270" font-size="11" text-anchor="end" fill="#94a3b8" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif">lower false-positive is better</text>
+</svg>
