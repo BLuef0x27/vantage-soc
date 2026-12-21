@@ -68,3 +68,13 @@ def test_case_scope_is_readable_for_the_action_broker():
     assert body["entities"] == [{"type": "ip", "value": "203.0.113.42"}]
     assert body["indices"] == ["aws-*"]
     assert c.get("/cases/nope").status_code == 404
+
+
+def test_mock_mode_applies_the_time_window_like_elasticsearch():
+    # the two in-scope events are at 14:05 and 14:06; a 14:30-15:00 pivot must not see them
+    c = _client()
+    c.post("/cases", json=_CASE)
+    late = dict(_QUERY, window={"start": "2026-12-18T14:30:00", "end": "2026-12-18T15:00:00"})
+    assert c.post("/query_evidence", json=late).json()["count"] == 0
+    capped = dict(_QUERY, size=1)
+    assert c.post("/query_evidence", json=capped).json()["count"] == 1

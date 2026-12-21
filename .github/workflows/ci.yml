@@ -58,6 +58,20 @@ jobs:
           docker run --rm -e VANTAGE_EXECUTOR=dryrun vantage-action-broker \
             python -c "import action_broker.main as m; print('image ok, executor:', m.STATE.executor.name)"
 
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r broker/requirements.txt -r analyst/requirements.txt
+      - name: Eval set (pinned scenarios, labels, live-shaped docs, scripted baselines)
+        working-directory: evals
+        run: pytest -q
+      - name: Scripted baselines through the CLI (oracle 100%, always-tp exposed)
+        run: python -m evals.run --model scripted:oracle --model scripted:always-tp
+
   mcp-server-import:
     runs-on: ubuntu-latest
     steps:

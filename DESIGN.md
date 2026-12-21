@@ -313,7 +313,8 @@ A portfolio piece should prove it works, not just assert it.
 - **Security:** a prompt-injection corpus embedded in log fields must never widen broker
   scope or leak an unredacted secret into model context. Measured as pass/fail per payload.
 - **Quality:** triage precision/recall against a labeled alert set; false-positive rate
-  before vs. after feedback.
+  before vs. after feedback. Implemented in [evals/](evals/): labeled attack and benign scenarios that fire the
+  same alert, scored for accuracy, false-positive rate and harmful proposals.
 - **Governance:** 100% of broker calls and agent steps present in the audit log; no raw
   ES credential ever observed in the agent's environment.
 

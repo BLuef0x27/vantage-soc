@@ -87,6 +87,7 @@ Full detail, including the agent investigation loop and threat model, is in
 | [mappings/ecs-map.yml](mappings/ecs-map.yml) | The ECS ⇄ SOF-ELK field contract. |
 | [detections/](detections/) | Detection-as-code rules, expressed in ECS. |
 | [docker-compose.yml](docker-compose.yml) | v1 topology: Elasticsearch + Kibana + broker (`ES_URL` points it at an external SOF-ELK VM). |
+| [evals/](evals/) | Analyst evaluation: four labeled scenarios that fire the same alert (two attacks, two routine), an offline harness through the real broker and analyst, scoring (accuracy, false-positive rate, harmful proposals, stage coverage), and recorded results. |
 | [scripts/action_demo.sh](scripts/action_demo.sh) | Self-verifying proposal → approval → action demo (runs in CI), replaying the actions Sonnet 5.6 proposed on the live case. |
 | [scripts/live_lab_demo.sh](scripts/live_lab_demo.sh) | Live-lab walkthrough (needs the M1 lab); recorded as `docs/live-lab.gif` via `docs/live-lab.tape`. |
 | [scripts/score_triage.py](scripts/score_triage.py), [docs/live-lab/](docs/live-lab/) | Recorded analyst runs on the live case and the ground-truth scorer for them. |

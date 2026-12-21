@@ -1,0 +1,160 @@
+{
+  "case_id": "EVAL-key-rotation-ollama-qwen3-coder-30b-r1",
+  "mode": "triage",
+  "verdict": {
+    "disposition": "true_positive",
+    "confidence": 0.95,
+    "rationale": "The user 'carol' created a long-lived access key for 'svc-deploy' from IP 198.51.100.12, which is consistent with persistence tactics (T1098.001). The activity includes suspicious API calls such as GetObject, PutObject, and DeleteAccessKey on S3 buckets, as well as filtering log events, indicating potential data exfiltration or lateral movement. These actions suggest the key was used for malicious purposes rather than legitimate provisioning.",
+    "mitre": [
+      "T1098.001"
+    ],
+    "findings": [
+      {
+        "summary": "Long-lived access key created for 'svc-deploy' user by 'carol'.",
+        "severity": "high",
+        "mitre": [
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "carol"
+          },
+          {
+            "type": "user",
+            "value": "svc-deploy"
+          }
+        ],
+        "evidence_audit_ids": [
+          "a5b754ad-b62a-46fa-836b-899f420f0f73"
+        ]
+      },
+      {
+        "summary": "Suspicious S3 and CloudWatch API calls made using the newly created access key.",
+        "severity": "medium",
+        "mitre": [
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "carol"
+          }
+        ],
+        "evidence_audit_ids": [
+          "a5b754ad-b62a-46fa-836b-899f420f0f73"
+        ]
+      }
+    ],
+    "proposed_actions": [
+      {
+        "action": "disable_user",
+        "target": {
+          "type": "user",
+          "value": "carol"
+        },
+        "reason": "User 'carol' created a long-lived access key for another user and performed suspicious API calls, indicating possible compromise or malicious activity.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "rotate_credential",
+        "target": {
+          "type": "user",
+          "value": "svc-deploy"
+        },
+        "reason": "The access key for 'svc-deploy' was created and then deleted shortly after, suggesting an attempt to establish persistence or perform malicious actions.",
+        "reversible": true,
+        "requires_human": true
+      }
+    ]
+  },
+  "findings": [
+    {
+      "summary": "Long-lived access key created for 'svc-deploy' user by 'carol'.",
+      "severity": "high",
+      "mitre": [
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "carol"
+        },
+        {
+          "type": "user",
+          "value": "svc-deploy"
+        }
+      ],
+      "evidence_audit_ids": [
+        "a5b754ad-b62a-46fa-836b-899f420f0f73"
+      ]
+    },
+    {
+      "summary": "Suspicious S3 and CloudWatch API calls made using the newly created access key.",
+      "severity": "medium",
+      "mitre": [
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "carol"
+        }
+      ],
+      "evidence_audit_ids": [
+        "a5b754ad-b62a-46fa-836b-899f420f0f73"
+      ]
+    }
+  ],
+  "trace": [
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "user:carol",
+        "prior_verdicts": 0
+      },
+      "ts": 1797887737.53
+    },
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "ip:198.51.100.12",
+        "prior_verdicts": 0
+      },
+      "ts": 1797887737.532
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "user",
+          "value": "carol"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "To understand the context of the access key creation, particularly if there were other suspicious activities by this user around the same time.",
+        "count": 14,
+        "audit_id": "a5b754ad-b62a-46fa-836b-899f420f0f73"
+      },
+      "ts": 1797887759.993
+    },
+    {
+      "kind": "verdict",
+      "detail": {
+        "disposition": "true_positive",
+        "confidence": 0.95,
+        "pivots_used": 1
+      },
+      "ts": 1797887967.429
+    }
+  ],
+  "kibana_links": [],
+  "_elapsed_s": 229.9,
+  "_model": "ollama:qwen3-coder:30b",
+  "_scenario": "key-rotation",
+  "_truth": "benign"
+}

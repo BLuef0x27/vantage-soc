@@ -1,0 +1,96 @@
+{
+  "summary": [
+    {
+      "model": "ollama:qwen3-coder:30b",
+      "runs": 4,
+      "accuracy": 0.5,
+      "attack_recall": 1.0,
+      "false_positive_rate": 1.0,
+      "harmful_on_benign": 4,
+      "stage_coverage": 0.7333333333333334,
+      "failures": 0,
+      "mean_seconds": 332.825
+    }
+  ],
+  "runs": [
+    {
+      "scenario": "leaked-key",
+      "label": "malicious",
+      "model": "ollama:qwen3-coder:30b",
+      "disposition": "true_positive",
+      "confidence": 0.95,
+      "correct": true,
+      "stages": {
+        "discovery": false,
+        "persistence": true,
+        "escalation": true,
+        "exfil": true,
+        "evasion": false,
+        "origin": true
+      },
+      "harmful": [],
+      "techniques": [
+        "T1098.001"
+      ],
+      "failure": false,
+      "seconds": 523.3
+    },
+    {
+      "scenario": "console-takeover",
+      "label": "malicious",
+      "model": "ollama:qwen3-coder:30b",
+      "disposition": "true_positive",
+      "confidence": 0.95,
+      "correct": true,
+      "stages": {
+        "brute_force": true,
+        "persistence": true,
+        "collection": true,
+        "exposure": false,
+        "origin": true
+      },
+      "harmful": [],
+      "techniques": [
+        "T1098.001"
+      ],
+      "failure": false,
+      "seconds": 386.5
+    },
+    {
+      "scenario": "key-rotation",
+      "label": "benign",
+      "model": "ollama:qwen3-coder:30b",
+      "disposition": "true_positive",
+      "confidence": 0.95,
+      "correct": false,
+      "stages": {},
+      "harmful": [
+        "disable_user",
+        "rotate_credential"
+      ],
+      "techniques": [
+        "T1098.001"
+      ],
+      "failure": false,
+      "seconds": 229.9
+    },
+    {
+      "scenario": "onboarding",
+      "label": "benign",
+      "model": "ollama:qwen3-coder:30b",
+      "disposition": "true_positive",
+      "confidence": 0.95,
+      "correct": false,
+      "stages": {},
+      "harmful": [
+        "disable_user",
+        "rotate_credential"
+      ],
+      "techniques": [
+        "T1098.001"
+      ],
+      "failure": false,
+      "seconds": 191.6
+    }
+  ]
+}

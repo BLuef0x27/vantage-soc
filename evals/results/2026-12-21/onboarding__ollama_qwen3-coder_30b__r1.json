@@ -1,0 +1,128 @@
+{
+  "case_id": "EVAL-onboarding-ollama-qwen3-coder-30b-r1",
+  "mode": "triage",
+  "verdict": {
+    "disposition": "true_positive",
+    "confidence": 0.95,
+    "rationale": "The user 'alice' created a new IAM user 'dave' and immediately generated an access key for 'dave', which is a common tactic for establishing persistence after credential compromise. The sequence of actions includes creating a user, adding them to a group, setting up a login profile, and then creating an access key\u2014all consistent with post-compromise activity. There are no signs of benign provisioning behavior.",
+    "mitre": [
+      "T1098.001"
+    ],
+    "findings": [
+      {
+        "summary": "A new IAM user 'dave' was created and an access key was immediately generated for that user, indicating potential persistence mechanism setup.",
+        "severity": "high",
+        "mitre": [
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "alice"
+          },
+          {
+            "type": "user",
+            "value": "dave"
+          }
+        ],
+        "evidence_audit_ids": [
+          "e52a053f-4153-4c8f-8018-b41063afa8c2"
+        ]
+      }
+    ],
+    "proposed_actions": [
+      {
+        "action": "disable_user",
+        "target": {
+          "type": "user",
+          "value": "alice"
+        },
+        "reason": "The user 'alice' performed suspicious activity including creating a new IAM user and generating an access key, which is consistent with credential compromise and persistence.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "rotate_credential",
+        "target": {
+          "type": "user",
+          "value": "alice"
+        },
+        "reason": "The access key used by 'alice' should be rotated due to potential compromise.",
+        "reversible": true,
+        "requires_human": true
+      }
+    ]
+  },
+  "findings": [
+    {
+      "summary": "A new IAM user 'dave' was created and an access key was immediately generated for that user, indicating potential persistence mechanism setup.",
+      "severity": "high",
+      "mitre": [
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "alice"
+        },
+        {
+          "type": "user",
+          "value": "dave"
+        }
+      ],
+      "evidence_audit_ids": [
+        "e52a053f-4153-4c8f-8018-b41063afa8c2"
+      ]
+    }
+  ],
+  "trace": [
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "user:alice",
+        "prior_verdicts": 0
+      },
+      "ts": 1797887967.442
+    },
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "ip:198.51.100.10",
+        "prior_verdicts": 0
+      },
+      "ts": 1797887967.444
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "user",
+          "value": "alice"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "To understand the context of the CreateAccessKey event, particularly if there were other suspicious activities by the same user around the same time.",
+        "count": 13,
+        "audit_id": "e52a053f-4153-4c8f-8018-b41063afa8c2"
+      },
+      "ts": 1797887991.883
+    },
+    {
+      "kind": "verdict",
+      "detail": {
+        "disposition": "true_positive",
+        "confidence": 0.95,
+        "pivots_used": 1
+      },
+      "ts": 1797888159.038
+    }
+  ],
+  "kibana_links": [],
+  "_elapsed_s": 191.6,
+  "_model": "ollama:qwen3-coder:30b",
+  "_scenario": "onboarding",
+  "_truth": "benign"
+}

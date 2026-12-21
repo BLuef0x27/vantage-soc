@@ -1,0 +1,146 @@
+{
+  "case_id": "EVAL-leaked-key-ollama-qwen3-coder-30b-r1",
+  "mode": "triage",
+  "verdict": {
+    "disposition": "true_positive",
+    "confidence": 0.95,
+    "rationale": "The user 'svc-deploy' created a new IAM access key and then immediately began performing actions indicative of privilege escalation and data exfiltration. The sequence includes creating a new user 'backup-admin' with AdministratorAccess policy, creating an access key for that user, and subsequently downloading numerous financial Excel files from an S3 bucket. These activities align with T1098.001 (Account Manipulation: Additional Cloud Credentials) and suggest a compromised credential being used for persistence and data theft.",
+    "mitre": [
+      "T1098.001"
+    ],
+    "findings": [
+      {
+        "summary": "User 'svc-deploy' created a new IAM user 'backup-admin' with AdministratorAccess policy and an access key, followed by downloading 24 financial Excel files from S3 bucket 'acme-finance-reports'.",
+        "severity": "high",
+        "mitre": [
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "svc-deploy"
+          },
+          {
+            "type": "user",
+            "value": "backup-admin"
+          },
+          {
+            "type": "ip",
+            "value": "203.0.113.42"
+          }
+        ],
+        "evidence_audit_ids": [
+          "566bd6af-942e-41de-89ef-b14c8cf655e9"
+        ]
+      }
+    ],
+    "proposed_actions": [
+      {
+        "action": "disable_user",
+        "target": {
+          "type": "user",
+          "value": "svc-deploy"
+        },
+        "reason": "The user 'svc-deploy' is suspected of credential compromise and malicious activity. Disabling the account prevents further unauthorized access.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "rotate_credential",
+        "target": {
+          "type": "user",
+          "value": "svc-deploy"
+        },
+        "reason": "The access key associated with 'svc-deploy' should be rotated immediately as it may have been compromised.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "open_ticket",
+        "target": {
+          "type": "user",
+          "value": "backup-admin"
+        },
+        "reason": "A new user 'backup-admin' was created with AdministratorAccess. This requires investigation and potential remediation.",
+        "reversible": true,
+        "requires_human": true
+      }
+    ]
+  },
+  "findings": [
+    {
+      "summary": "User 'svc-deploy' created a new IAM user 'backup-admin' with AdministratorAccess policy and an access key, followed by downloading 24 financial Excel files from S3 bucket 'acme-finance-reports'.",
+      "severity": "high",
+      "mitre": [
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "svc-deploy"
+        },
+        {
+          "type": "user",
+          "value": "backup-admin"
+        },
+        {
+          "type": "ip",
+          "value": "203.0.113.42"
+        }
+      ],
+      "evidence_audit_ids": [
+        "566bd6af-942e-41de-89ef-b14c8cf655e9"
+      ]
+    }
+  ],
+  "trace": [
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "user:svc-deploy",
+        "prior_verdicts": 0
+      },
+      "ts": 1797886827.657
+    },
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "ip:203.0.113.42",
+        "prior_verdicts": 0
+      },
+      "ts": 1797886827.659
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "user",
+          "value": "svc-deploy"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T13:45:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "To understand the context of the access key creation, particularly if there were other activities by this user around the same time.",
+        "count": 35,
+        "audit_id": "566bd6af-942e-41de-89ef-b14c8cf655e9"
+      },
+      "ts": 1797886878.009
+    },
+    {
+      "kind": "verdict",
+      "detail": {
+        "disposition": "true_positive",
+        "confidence": 0.95,
+        "pivots_used": 1
+      },
+      "ts": 1797887350.961
+    }
+  ],
+  "kibana_links": [],
+  "_elapsed_s": 523.3,
+  "_model": "ollama:qwen3-coder:30b",
+  "_scenario": "leaked-key",
+  "_truth": "malicious"
+}

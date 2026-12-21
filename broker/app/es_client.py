@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -44,7 +44,7 @@ class EvidenceStore:
         size: int = 50,
     ) -> list[dict[str, Any]]:
         if self._mock:
-            return self._search_mock(data_type, entity, window)
+            return self._search_mock(data_type, entity, window)[:size]
         query = _build_query(data_type, entity, window)
         resp = self._client.search(index=data_type.index, query=query, size=size)  # type: ignore[union-attr]
         return [hit["_source"] for hit in resp["hits"]["hits"]]
@@ -55,10 +55,17 @@ class EvidenceStore:
         with open(self._mock_fixture, "r", encoding="utf-8") as handle:
             docs = json.load(handle)
         native_field = data_type.native(_entity_ecs_field(entity))
+        start, end = _as_utc(window.start), _as_utc(window.end)
         out = []
         for doc in docs:
-            if _get(doc, native_field) == entity.value:
-                out.append(doc)
+            if _get(doc, native_field) != entity.value:
+                continue
+            # Same semantics as the live range filter: the window is inclusive,
+            # and a naive window is UTC (as Elasticsearch treats it).
+            ts = _get(doc, data_type.timestamp)
+            if ts is not None and not (start <= _as_utc(datetime.fromisoformat(ts)) <= end):
+                continue
+            out.append(doc)
         return out
 
 
@@ -96,3 +103,7 @@ def _get(doc: dict[str, Any], dotted: str) -> Any:
             return None
         cur = cur[part]
     return cur
+
+
+def _as_utc(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
