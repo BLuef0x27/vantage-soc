@@ -9,11 +9,17 @@ exposes Elasticsearch; Vantage points at it. We do not lift SOF-ELK's Logstash c
 > Elasticsearch **9.4.3**), on a host running Ubuntu 24.04 / kernel 6.8. Everything below
 > is what that run actually required, including the parts the original plan got wrong.
 
+![Vantage live lab walkthrough](live-lab.gif)
+
+<sub>Recorded against the live lab with `vhs docs/live-lab.tape`, which runs
+[`scripts/live_lab_demo.sh`](../scripts/live_lab_demo.sh). Steps 1–5 hit live SOF-ELK through
+the broker; step 6 replays the recorded model runs in [`live-lab/`](live-lab/).</sub>
+
 ## What the live run changed (read this first)
 
 | Assumed in the plan | What real SOF-ELK does | What Vantage does now |
 |---|---|---|
-| Native CloudTrail fields (`eventName`, `sourceIPAddress`, …) | Its parser already ECS-normalizes most fields; event name/source/error land under `aws.cloudtrail.*` | `ecs-map.yml` reconciled; `verify_mapping` passes 15/15 |
+| Native CloudTrail fields (`eventName`, `sourceIPAddress`, …) | Its parser already ECS-normalizes most fields; event name/source/error land under `aws.cloudtrail.*` | `ecs-map.yml` reconciled; `verify_mapping` passes 16/16 |
 | `cloud.account.id`, `user.id` available | `recipientAccountId` and `principalId` are **dropped** by the parser | Not offered; an `account` pivot is a clean **400**; rule no longer seeds it |
 | Term queries on mapped fields | Strings are `text` + `.keyword`; a term on the text field **matches nothing** | Contract has an `exact:` section; queries use `user.name.keyword` etc. |
 | Only mapped fields reach the model | SOF-ELK keeps the **whole raw event** in `event.original` | Broker drops `_unmapped.event.original`; analyst shows the model contract fields only |
@@ -87,7 +93,7 @@ python -m app.verify_mapping --data-type aws_cloudtrail --es-url "$ES_URL" --sam
 
 It reports `present` / `missing` / `unmapped` with `seen_in` counts per mapped field and
 exits non-zero if the map claims a field the data never carries. The run here ended at
-**15/15 present, 0 missing** over 295 documents; the reconciled map and its reasoning are
+**16/16 present, 0 missing** over 295 documents (15 at first; `@timestamp` was added after the run showed the model needs time explicitly); the reconciled map and its reasoning are
 in [mappings/ecs-map.yml](../mappings/ecs-map.yml), and the fixture
 (`broker/tests/fixtures/cloudtrail_sample.json`) is in SOF-ELK's parsed shape so
 `test_mapping_check.py` fails in CI if the parser's output drifts.
@@ -169,6 +175,35 @@ Result of the live triage (2026-12-21) on the `aws-iam-create-access-key` alert,
 The plumbing, governance and verdict hold on real data; analytical depth is bounded by a
 small local model. Treat a local CPU model as the *safe* path, not the *thorough* one.
 
+### Model comparison (same alert, same live broker and evidence)
+
+Every model received identical evidence: the same scoped, redacted, contract-only
+broker output. Scored against the scenario's six stages with
+[`scripts/score_triage.py`](../scripts/score_triage.py); full results in
+[`live-lab/`](live-lab/).
+
+| Model | Verdict | Stages (of 6) | ATT&CK | Time | Cost |
+|---|---|---|---|---|---|
+| `qwen3-coder:30b` (local Ollama, CPU) | true_positive 0.95 | 3 — missed discovery, evasion, origin | 1 | 660 s | $0 |
+| `anthropic/claude-sonnet-5.6` (run 1) | true_positive 0.97 | 6 | 9 | 20 s | ~$0.04 |
+| `anthropic/claude-sonnet-5.6` (run 2) | true_positive 0.98 | 6 | 8 | 20 s | ~$0.04 |
+| `anthropic/claude-sonnet-5.6` (run 3) | true_positive 0.97 | 6 | 9 | 20 s | ~$0.04 |
+| `deepseek/deepseek-v4.1-flash-1214` | escalate 0.96 | 6 | 7 | 35 s | ~$0.002 |
+
+Total spend for the four cloud runs: $0.14. Takeaways:
+
+- **Sonnet 5.6** was right and consistent three times out of three: the full timeline to
+  the second, the denied `StopLogging` / `DeleteTrail` (noting they were denied, and to
+  verify the trail is still logging), and specific techniques (T1136.003, T1098.003,
+  T1530, T1562.008, T1087.004 …).
+- **DeepSeek V4.1 Flash** matched the coverage at ~1/20 the cost and chose `escalate`
+  (very confident it is an attack; hands it to a human) — a defensible call. It is now
+  the analyst's default OpenRouter model.
+- **A local CPU model** is the path where no evidence leaves the host, not the thorough
+  one. Prompt work to lift small models is a separate item.
+- No proposed action was dropped by the allow-list in any run; the governance layer
+  behaved identically for every model.
+
 Use the **`ollama`** backend, not `local`: Ollama's OpenAI-compatible `/v1` endpoint
 ignores a per-request context size, and a real case (alert + memory + several pivots)
 overflows the server default. Ollama then rejects the request (it does not truncate), and
@@ -177,7 +212,7 @@ the context large enough that it never happens.
 
 ## Definition of done
 
-- [x] `verify_mapping` exits `0` against the live index (map reconciled) — 15/15, 295 docs.
+- [x] `verify_mapping` exits `0` against the live index (map reconciled) — 16/16, 295 docs.
 - [x] Fixture in SOF-ELK's real document shape; `test_mapping_check` locks the contract in CI.
 - [x] Broker runs with `VANTAGE_MOCK=0` against the VM's Elasticsearch.
 - [x] The demo steps pass against live data (access via localhost-bound tunnel; SOF-ELK has no ES security to key against).

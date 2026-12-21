@@ -1,0 +1,193 @@
+{
+  "case_id": "LIVE-TRIAGE-1",
+  "mode": "triage",
+  "verdict": {
+    "disposition": "true_positive",
+    "confidence": 0.95,
+    "rationale": "The user 'svc-deploy' created a new IAM access key and then immediately began performing suspicious activities, including creating a new user 'backup-admin', attaching the AdministratorAccess policy to that user, and subsequently creating an access key for 'backup-admin'. These actions are consistent with credential compromise and persistence tactics. The user also accessed multiple S3 objects in a pattern suggesting data exfiltration. There is no evidence of legitimate provisioning activity.",
+    "mitre": [
+      "T1098.001"
+    ],
+    "findings": [
+      {
+        "summary": "New IAM user 'backup-admin' created with AdministratorAccess policy attached",
+        "severity": "high",
+        "mitre": [
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "backup-admin"
+          }
+        ],
+        "evidence_audit_ids": [
+          "275eebfc-5aee-47e0-a052-780783d1e166"
+        ]
+      },
+      {
+        "summary": "Multiple S3 GetObject operations on financial ledger files",
+        "severity": "medium",
+        "mitre": [
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "svc-deploy"
+          }
+        ],
+        "evidence_audit_ids": [
+          "275eebfc-5aee-47e0-a052-780783d1e166"
+        ]
+      },
+      {
+        "summary": "Access key created for 'backup-admin' user",
+        "severity": "high",
+        "mitre": [
+          "T1098.001"
+        ],
+        "entities": [
+          {
+            "type": "user",
+            "value": "backup-admin"
+          }
+        ],
+        "evidence_audit_ids": [
+          "275eebfc-5aee-47e0-a052-780783d1e166"
+        ]
+      }
+    ],
+    "proposed_actions": [
+      {
+        "action": "disable_user",
+        "target": {
+          "type": "user",
+          "value": "svc-deploy"
+        },
+        "reason": "User 'svc-deploy' created a new user with AdministratorAccess and accessed multiple S3 files, indicating potential compromise.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "rotate_credential",
+        "target": {
+          "type": "user",
+          "value": "svc-deploy"
+        },
+        "reason": "The access key for 'svc-deploy' was used to perform suspicious activities and should be rotated immediately.",
+        "reversible": true,
+        "requires_human": true
+      },
+      {
+        "action": "disable_user",
+        "target": {
+          "type": "user",
+          "value": "backup-admin"
+        },
+        "reason": "New user 'backup-admin' created with AdministratorAccess policy, likely used for persistence after credential compromise.",
+        "reversible": true,
+        "requires_human": true
+      }
+    ]
+  },
+  "findings": [
+    {
+      "summary": "New IAM user 'backup-admin' created with AdministratorAccess policy attached",
+      "severity": "high",
+      "mitre": [
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "backup-admin"
+        }
+      ],
+      "evidence_audit_ids": [
+        "275eebfc-5aee-47e0-a052-780783d1e166"
+      ]
+    },
+    {
+      "summary": "Multiple S3 GetObject operations on financial ledger files",
+      "severity": "medium",
+      "mitre": [
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "svc-deploy"
+        }
+      ],
+      "evidence_audit_ids": [
+        "275eebfc-5aee-47e0-a052-780783d1e166"
+      ]
+    },
+    {
+      "summary": "Access key created for 'backup-admin' user",
+      "severity": "high",
+      "mitre": [
+        "T1098.001"
+      ],
+      "entities": [
+        {
+          "type": "user",
+          "value": "backup-admin"
+        }
+      ],
+      "evidence_audit_ids": [
+        "275eebfc-5aee-47e0-a052-780783d1e166"
+      ]
+    }
+  ],
+  "trace": [
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "user:svc-deploy",
+        "prior_verdicts": 0
+      },
+      "ts": 1797883369.502
+    },
+    {
+      "kind": "recall",
+      "detail": {
+        "entity": "ip:203.0.113.42",
+        "prior_verdicts": 0
+      },
+      "ts": 1797883369.516
+    },
+    {
+      "kind": "pivot",
+      "detail": {
+        "entity": {
+          "type": "user",
+          "value": "svc-deploy"
+        },
+        "data_type": "aws_cloudtrail",
+        "window": {
+          "start": "2026-12-20T14:00:00",
+          "end": "2026-12-20T14:45:00"
+        },
+        "rationale": "To understand the context of the CreateAccessKey event, particularly if there were other suspicious activities by the same user around the same time.",
+        "count": 35,
+        "audit_id": "275eebfc-5aee-47e0-a052-780783d1e166"
+      },
+      "ts": 1797883525.648
+    },
+    {
+      "kind": "verdict",
+      "detail": {
+        "disposition": "true_positive",
+        "confidence": 0.95,
+        "pivots_used": 1
+      },
+      "ts": 1797884029.444
+    }
+  ],
+  "kibana_links": [],
+  "_elapsed_s": 660,
+  "_model": "ollama/qwen3-coder:30b (local, CPU)",
+  "_recorded": "2026-12-21, live SOF-ELK (public/v20260706, ES 9.4.3) via the Vantage broker"
+}

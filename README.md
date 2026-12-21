@@ -22,8 +22,8 @@ between evidence and model treated as a first-class design concern, not an after
 > ECS translation — are implemented and tested; the broker and MCP server are in; and the
 > **decision plane is now implemented** — a model-agnostic AI SOC analyst ([analyst/](analyst/))
 > that triages, investigates, hunts, and proposes (never executes) response actions, all
-> through the broker. The last step is attaching it to a live SOF-ELK VM and a configured
-> model. "Vantage" is a working codename — rename freely.
+> through the broker. It has been run against a live SOF-ELK VM with local and cloud models
+> (see [Live lab](#live-lab)). "Vantage" is a working codename — rename freely.
 
 ## Architecture
 
@@ -85,6 +85,8 @@ Full detail, including the agent investigation loop and threat model, is in
 | [mappings/ecs-map.yml](mappings/ecs-map.yml) | The ECS ⇄ SOF-ELK field contract. |
 | [detections/](detections/) | Detection-as-code rules, expressed in ECS. |
 | [docker-compose.yml](docker-compose.yml) | v1 topology: Elasticsearch + Kibana + broker (`ES_URL` points it at an external SOF-ELK VM). |
+| [scripts/live_lab_demo.sh](scripts/live_lab_demo.sh) | Live-lab walkthrough (needs the M1 lab); recorded as `docs/live-lab.gif` via `docs/live-lab.tape`. |
+| [scripts/score_triage.py](scripts/score_triage.py), [docs/live-lab/](docs/live-lab/) | Recorded analyst runs on the live case and the ground-truth scorer for them. |
 | [scripts/gen_cloudtrail_scenario.py](scripts/gen_cloudtrail_scenario.py) | Deterministic synthetic CloudTrail (benign baseline + a full leaked-key attack chain) in native AWS format, for the live SOF-ELK demo. Safe to publish. |
 
 **Start with [DESIGN.md](DESIGN.md)**, then [docs/v1-cloudtrail.md](docs/v1-cloudtrail.md).
@@ -127,6 +129,14 @@ pip install -r broker/requirements.txt
 4) analyst dispositions the case           → recorded + recalled from memory
 5) deep link into the raw SOF-ELK view     → scoped Kibana URL
 ```
+
+## Live lab
+
+The same flow against a **live SOF-ELK VM** (Elasticsearch 9.4.3) with a synthetic
+CloudTrail attack, and the AI analyst's verdicts from a local model and two cloud models.
+Runbook and results: [docs/m1-sof-elk-attach.md](docs/m1-sof-elk-attach.md).
+
+![Vantage live lab walkthrough](docs/live-lab.gif)
 
 ## Why this is interesting (for a reviewer)
 

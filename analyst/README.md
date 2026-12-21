@@ -71,7 +71,7 @@ cd analyst && VANTAGE_MOCK=1 pytest -q
 # OpenRouter (default)
 export VANTAGE_LLM=openrouter
 export OPENROUTER_API_KEY=sk-...
-export VANTAGE_MODEL=deepseek/deepseek-chat
+export VANTAGE_MODEL=deepseek/deepseek-v4.1-flash-1214   # default; or anthropic/claude-sonnet-5.6
 
 # or fully local / offline with Ollama — evidence never leaves the host
 export VANTAGE_LLM=ollama

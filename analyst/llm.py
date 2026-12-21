@@ -294,7 +294,9 @@ def openrouter(model: str | None = None) -> OpenAICompatibleLLM:
     return OpenAICompatibleLLM(
         base_url=os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"),
         api_key=os.getenv("OPENROUTER_API_KEY"),
-        model=model or os.getenv("VANTAGE_MODEL", "deepseek/deepseek-chat"),
+        # default chosen on measured results: 6/6 attack stages on the live case,
+        # ~$0.002/run (docs/live-lab/). Override with VANTAGE_MODEL.
+        model=model or os.getenv("VANTAGE_MODEL", "deepseek/deepseek-v4.1-flash-1214"),
     )
 
 
