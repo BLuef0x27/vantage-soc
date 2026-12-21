@@ -23,7 +23,8 @@ between evidence and model treated as a first-class design concern, not an after
 > **decision plane is now implemented** — a model-agnostic AI SOC analyst ([analyst/](analyst/))
 > that triages, investigates, hunts, and proposes (never executes) response actions, all
 > through the broker. It has been run against a live SOF-ELK VM with local and cloud models
-> (see [Live lab](#live-lab)). "Vantage" is a working codename — rename freely.
+> (see [Live lab](#live-lab)). Proposed actions now go to an **action broker** where a named
+> human approves each one before it runs (dry-run or signed webhook). "Vantage" is a working codename — rename freely.
 
 ## Architecture
 
@@ -81,10 +82,12 @@ Full detail, including the agent investigation loop and threat model, is in
 | [broker/](broker/) | The query broker: the governed seam the agent calls. Scope enforcement, deterministic redaction, ECS translation, audit log, tests. |
 | [agent/](agent/) | Wiring `query_evidence` into the AiSOC agent: tool schema, reference client, guardrail prompt. |
 | [analyst/](analyst/) | The decision plane: a model-agnostic AI SOC analyst (triage, investigation, hunting, propose-only response) that drives the four capabilities through the broker. Open ECS-aligned schema, pluggable LLM (OpenRouter/local/scripted), fully tested in mock mode. |
+| [action_broker/](action_broker/) | The governed seam from proposal to action: catalog re-check, named human approval (never the submitter), case-scope check against the query broker with a noted override, expiry, rollback, dry-run or HMAC-signed webhook executor, append-only audit. Not reachable by the agent. |
 | [mcp_server/](mcp_server/) | MCP server exposing the broker's agent-safe tools **and the whole analyst** (`triage`, `hunt`) to any MCP client — a thin passthrough; the broker stays the control point. |
 | [mappings/ecs-map.yml](mappings/ecs-map.yml) | The ECS ⇄ SOF-ELK field contract. |
 | [detections/](detections/) | Detection-as-code rules, expressed in ECS. |
 | [docker-compose.yml](docker-compose.yml) | v1 topology: Elasticsearch + Kibana + broker (`ES_URL` points it at an external SOF-ELK VM). |
+| [scripts/action_demo.sh](scripts/action_demo.sh) | Self-verifying proposal → approval → action demo (runs in CI), replaying the actions Sonnet 5.6 proposed on the live case. |
 | [scripts/live_lab_demo.sh](scripts/live_lab_demo.sh) | Live-lab walkthrough (needs the M1 lab); recorded as `docs/live-lab.gif` via `docs/live-lab.tape`. |
 | [scripts/score_triage.py](scripts/score_triage.py), [docs/live-lab/](docs/live-lab/) | Recorded analyst runs on the live case and the ground-truth scorer for them. |
 | [scripts/gen_cloudtrail_scenario.py](scripts/gen_cloudtrail_scenario.py) | Deterministic synthetic CloudTrail (benign baseline + a full leaked-key attack chain) in native AWS format, for the live SOF-ELK demo. Safe to publish. |

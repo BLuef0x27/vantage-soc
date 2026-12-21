@@ -237,6 +237,7 @@ authorization and redaction live *outside* the LLM — carried into a SOC contex
 | Over-broad data access | Least-privilege read-only broker account; per-case scope enforcement |
 | Tampering with verdict history | Append-only, immutable reasoning + disposition log |
 | Rule/alert flooding (DoS of the agent) | Per-run tool/query budget; rule quality gating via feedback |
+| Agent (or injected log text) triggers a response action | Agent can only propose; the action broker re-checks the catalog, requires a named human approver who is not the submitter, and checks scope against the query broker |
 
 ---
 
@@ -299,6 +300,7 @@ single data type (AWS CloudTrail), proving the three seams.
 | M4 | `query_evidence` tool wired into the agent; one rule → alert → investigation → verdict |
 | M5 | Human feedback loop + Kibana deep-link from a case; demo walkthrough + recording |
 | M6 (stretch) | Second data type (NetFlow), prompt-injection test corpus, eval harness |
+| M7 | Action broker: proposal → named human approval → action (dry-run / signed webhook), scope checked against the query broker, rollback, audit — see [action_broker/](action_broker/) |
 
 ---
 

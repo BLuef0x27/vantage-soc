@@ -39,6 +39,25 @@ jobs:
           VANTAGE_MOCK: "1"
         run: pytest -q
 
+  action-broker-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r broker/requirements.txt -r action_broker/requirements.txt
+      - name: Action broker unit tests
+        working-directory: action_broker
+        run: pytest -q
+      - name: Proposal -> approval -> action demo (self-verifying, dry-run)
+        run: ./scripts/action_demo.sh
+      - name: Build the action broker image and import it
+        run: |
+          docker build -f action_broker/Dockerfile -t vantage-action-broker .
+          docker run --rm -e VANTAGE_EXECUTOR=dryrun vantage-action-broker \
+            python -c "import action_broker.main as m; print('image ok, executor:', m.STATE.executor.name)"
+
   mcp-server-import:
     runs-on: ubuntu-latest
     steps:
@@ -56,6 +75,9 @@ jobs:
           names = {t.name for t in asyncio.run(s.mcp.list_tools())}
           expected = {"query_evidence", "recall_memory", "triage", "hunt"}
           assert expected <= names, f"missing MCP tools: {expected - names}"
+          # the agent must have no route to actions: nothing that approves or executes
+          risky = {n for n in names if any(w in n for w in ("approve", "execute", "rollback", "action", "proposal"))}
+          assert not risky, f"MCP exposes action tools: {risky}"
           print("mcp server imports ok; tools:", sorted(names))
           PY
 

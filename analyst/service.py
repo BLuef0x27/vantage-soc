@@ -67,3 +67,44 @@ def run_hunt(
         scope_entities=[Entity.from_dict(e) for e in scope_entities],
         window=TimeWindow.from_dict(window),
     ).to_dict()
+
+
+def submit_proposals(
+    *,
+    case_id: str,
+    result: dict[str, Any],
+    action_broker_url: str | None = None,
+    submitted_by: str = "vantage-analyst",
+    transport: Any | None = None,
+) -> dict[str, Any]:
+    """Hand a triage result's proposed actions to the action broker.
+
+    This only creates *pending* proposals: a named human must approve each one
+    at the action broker before anything runs, and the analyst identity can
+    never approve its own submissions. Returns the broker's response (each
+    proposal's id, status and out_of_scope flag); a verdict with no proposed
+    actions submits nothing.
+    """
+    import os
+
+    import httpx
+
+    verdict = result.get("verdict") or {}
+    actions = verdict.get("proposed_actions") or []
+    if not actions:
+        return {"case_id": case_id, "proposals": []}
+    url = (action_broker_url or os.getenv("VANTAGE_ACTION_BROKER_URL", "http://action-broker:8081"))
+    with httpx.Client(timeout=15.0, transport=transport) as client:
+        resp = client.post(
+            f"{url.rstrip('/')}/proposals",
+            json={
+                "case_id": case_id,
+                "submitted_by": submitted_by,
+                "source": {"disposition": verdict.get("disposition"),
+                           "confidence": verdict.get("confidence")},
+                "actions": [{"action": a["action"], "target": a["target"],
+                             "reason": a.get("reason", "")} for a in actions],
+            },
+        )
+        resp.raise_for_status()
+        return resp.json()

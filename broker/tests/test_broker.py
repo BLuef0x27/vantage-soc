@@ -57,3 +57,14 @@ def test_unknown_case_is_404():
     c = _client()
     resp = c.post("/query_evidence", json=dict(_QUERY, case_id="nope"))
     assert resp.status_code == 404
+
+
+def test_case_scope_is_readable_for_the_action_broker():
+    c = _client()
+    c.post("/cases", json=_CASE)
+    resp = c.get("/cases/C1")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["entities"] == [{"type": "ip", "value": "203.0.113.42"}]
+    assert body["indices"] == ["aws-*"]
+    assert c.get("/cases/nope").status_code == 404

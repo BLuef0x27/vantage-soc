@@ -55,6 +55,27 @@ services:
       elasticsearch:
         condition: service_healthy
 
+  action-broker:
+    # Proposal -> human approval -> action (see action_broker/README.md).
+    build:
+      context: .
+      dockerfile: action_broker/Dockerfile
+    environment:
+      VANTAGE_QUERY_BROKER_URL: http://broker:8080     # the scope authority
+      VANTAGE_EXECUTOR: ${VANTAGE_EXECUTOR:-dryrun}    # dryrun | webhook
+      VANTAGE_ACTION_WEBHOOK_URL: ${VANTAGE_ACTION_WEBHOOK_URL:-}
+      VANTAGE_ACTION_WEBHOOK_SECRET: ${VANTAGE_ACTION_WEBHOOK_SECRET:-}
+      VANTAGE_AUTO_APPROVE: ${VANTAGE_AUTO_APPROVE:-}  # empty: every action needs a human
+      VANTAGE_ACTION_AUDIT_LOG: /var/log/vantage/actions.jsonl
+    volumes:
+      - vantage-audit:/var/log/vantage
+    ports:
+      # localhost only: approver identity is not authenticated in v1, so this API
+      # must not be reachable from the network (or put an authenticating proxy in front).
+      - "127.0.0.1:8081:8081"
+    depends_on:
+      - broker
+
 # AiSOC (decision plane) is a separate upstream project - https://github.com/beenuar/AiSOC
 # Run its own compose and set its Elasticsearch endpoint to http://elasticsearch:9200,
 # and register the query broker (http://broker:8080/query_evidence) as the agent's

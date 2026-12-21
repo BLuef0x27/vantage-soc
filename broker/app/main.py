@@ -114,6 +114,28 @@ def create_case(req: CreateCaseRequest) -> dict[str, str]:
     return {"case_id": req.case_id}
 
 
+@app.get("/cases/{case_id}")
+def get_case(case_id: str) -> dict[str, object]:
+    """A case's authorized scope (orchestrator / action-broker read).
+
+    The query broker is the single authority on case scope. The action broker
+    asks here whether an action's target is in scope instead of trusting what a
+    proposal claims. Read-only; not exposed as an agent tool.
+    """
+    scope = CASES.get(case_id)
+    if scope is None:
+        raise HTTPException(status_code=404, detail=f"unknown case {case_id}")
+    return {
+        "case_id": scope.case_id,
+        "entities": sorted(
+            ({"type": e.type, "value": e.value} for e in scope.entities),
+            key=lambda e: (e["type"], e["value"]),
+        ),
+        "window": {"start": scope.window.start.isoformat(), "end": scope.window.end.isoformat()},
+        "indices": sorted(scope.indices),
+    }
+
+
 @app.post("/query_evidence")
 def query_evidence(req: QueryRequest) -> dict[str, object]:
     scope = CASES.get(req.case_id)

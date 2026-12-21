@@ -1,0 +1,8 @@
+# The action broker reuses the query broker's stack (FastAPI + httpx); the
+# response catalog it enforces lives in analyst/ (stdlib only).
+fastapi>=0.110,<1
+uvicorn[standard]>=0.29,<1
+pydantic>=2.6,<3
+httpx>=0.27
+# dev/test
+pytest>=8
