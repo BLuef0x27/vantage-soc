@@ -1,0 +1,179 @@
+"""The analyst engine — the triage, investigation and hunt loop.
+
+Given a case the orchestrator has already scoped, the engine:
+
+  1. recalls institutional memory for the alert's entities,
+  2. asks the model for the next step, pivoting through the broker until the
+     model is confident or the pivot budget is spent,
+  3. renders a verdict (triage) or findings (hunt), re-validating every proposed
+     response action against the allow-list catalog,
+
+and returns the whole thing with a complete, replayable trace.
+
+The engine holds no credential and seeds no scope: it receives a `case_id` the
+orchestrator opened from the firing rule, and reaches evidence only through
+`AnalystTools` → broker. If the model misbehaves (loops, asks out of scope,
+returns junk), the broker and the budget bound it, and the result fails safe to
+`escalate` rather than dropping the alert.
+"""
+from __future__ import annotations
+
+from . import prompts, response
+from .llm import Decision, LLMClient
+from .schema import (
+    Alert,
+    AnalystResult,
+    Entity,
+    Finding,
+    ReasoningStep,
+    TimeWindow,
+    Verdict,
+)
+from .tools import AnalystTools
+
+
+class AnalystEngine:
+    def __init__(self, llm: LLMClient, tools: AnalystTools) -> None:
+        self.llm = llm
+        self.tools = tools
+
+    # ---- public entry points -------------------------------------------------
+
+    def triage(self, alert: Alert) -> AnalystResult:
+        system = prompts.build_system_prompt("triage")
+        memory_summary = self._recall_for(alert.entities)
+        evidence: list[dict] = []
+
+        def user_prompt() -> str:
+            return prompts.build_triage_user_prompt(
+                alert, memory_summary, evidence, self.tools.budget_remaining
+            )
+
+        verdict = self._run_loop(system, user_prompt, evidence, mode="triage")
+        verdict = self._finalize_verdict(verdict, inherit_mitre=alert.mitre)
+        return AnalystResult(
+            case_id=self.tools.case_id,
+            mode="triage",
+            verdict=verdict,
+            findings=verdict.findings,
+            trace=self.tools.trace,
+        )
+
+    def hunt(
+        self,
+        hypothesis: str,
+        *,
+        scope_entities: list[Entity],
+        window: TimeWindow,
+    ) -> AnalystResult:
+        system = prompts.build_system_prompt("hunt")
+        evidence: list[dict] = []
+
+        def user_prompt() -> str:
+            return prompts.build_hunt_user_prompt(
+                hypothesis,
+                [e.to_dict() for e in scope_entities],
+                window.to_dict(),
+                evidence,
+                self.tools.budget_remaining,
+            )
+
+        verdict = self._run_loop(system, user_prompt, evidence, mode="hunt")
+        verdict = self._finalize_verdict(verdict, inherit_mitre=[])
+        return AnalystResult(
+            case_id=self.tools.case_id,
+            mode="hunt",
+            verdict=None,
+            findings=verdict.findings,
+            trace=self.tools.trace,
+        )
+
+    # ---- internals -----------------------------------------------------------
+
+    def _recall_for(self, entities: list[Entity]) -> list[dict]:
+        summary: list[dict] = []
+        for ent in entities:
+            entries = self.tools.recall(ent.type, ent.value)
+            summary.append(
+                {"entity": ent.to_dict(), "prior_verdicts": entries}
+            )
+        return summary
+
+    def _run_loop(self, system: str, user_prompt, evidence: list[dict], *, mode: str) -> Verdict:
+        # One turn per pivot, plus two turns to let the model conclude after the
+        # budget is spent or after its last pivot.
+        max_turns = self.tools.max_pivots + 2
+        for _ in range(max_turns):
+            decision = self.llm.decide(system=system, user=user_prompt())
+
+            if decision.kind == "verdict":
+                v = decision.verdict or _escalate("model returned no verdict body")
+                self.tools.trace.append(
+                    ReasoningStep(
+                        kind="verdict",
+                        detail={
+                            "disposition": v.disposition,
+                            "confidence": v.confidence,
+                            "pivots_used": self.tools.pivots_used,
+                        },
+                    )
+                )
+                return v
+
+            # pivot
+            if decision.pivot is None:
+                return _escalate("model requested a pivot with no body")
+            if self.tools.budget_remaining == 0:
+                # Record and loop once more; the prompt now says budget is 0 and a
+                # verdict is required. If the model still pivots, we exit below.
+                self.tools.trace.append(
+                    ReasoningStep(kind="error", detail={"reason": "pivot_requested_without_budget"})
+                )
+                continue
+            payload = self.tools.pivot(decision.pivot)
+            evidence.append(
+                {
+                    "request": decision.pivot.to_dict(),
+                    "result": _evidence_view(payload),
+                }
+            )
+
+        return _escalate("analyst did not converge within the turn budget")
+
+    def _finalize_verdict(self, verdict: Verdict, *, inherit_mitre: list[str]) -> Verdict:
+        """Re-validate proposed actions against the catalog (drop anything not
+        allow-listed) and merge in the alert's own ATT&CK techniques."""
+        clean_actions = []
+        for a in verdict.proposed_actions:
+            validated = response.validate_action(a.action, a.target, a.reason)
+            if validated is not None:
+                clean_actions.append(validated)
+            else:
+                self.tools.trace.append(
+                    ReasoningStep(
+                        kind="observation",
+                        detail={"dropped_proposed_action": a.action, "reason": "not_in_catalog"},
+                    )
+                )
+        merged_mitre = list(dict.fromkeys([*inherit_mitre, *verdict.mitre]))
+        verdict.proposed_actions = clean_actions
+        verdict.mitre = merged_mitre
+        return verdict
+
+
+def _evidence_view(payload: dict) -> dict:
+    """What the model sees of a broker response: counts, audit id, redacted hits,
+    or the structured denial. (The broker already redacted the hits.)"""
+    if not isinstance(payload, dict):
+        return {"error": "malformed_broker_response"}
+    if "error" in payload:
+        return {"error": payload["error"], "detail": payload.get("detail", "")}
+    return {
+        "audit_id": payload.get("audit_id", ""),
+        "count": payload.get("count", 0),
+        "hits": payload.get("hits", []),
+    }
+
+
+def _escalate(reason: str) -> Verdict:
+    return Verdict(disposition="escalate", confidence=0.0, rationale=reason)

@@ -19,8 +19,11 @@ it a governed, read-only tool to pivot through that evidence — with the trust 
 between evidence and model treated as a first-class design concern, not an afterthought.
 
 > **Status:** Design + tested v1 scaffold (CI-green). The three seams — scope, redaction,
-> ECS translation — are implemented and tested, and the agent tool is wired; it is not yet
-> attached to a live SOC. "Vantage" is a working codename — rename freely.
+> ECS translation — are implemented and tested; the broker and MCP server are in; and the
+> **decision plane is now implemented** — a model-agnostic AI SOC analyst ([analyst/](analyst/))
+> that triages, investigates, hunts, and proposes (never executes) response actions, all
+> through the broker. The last step is attaching it to a live SOF-ELK VM and a configured
+> model. "Vantage" is a working codename — rename freely.
 
 ## Architecture
 
@@ -77,6 +80,7 @@ Full detail, including the agent investigation loop and threat model, is in
 | [docs/code-mode.md](docs/code-mode.md) | Design note: whether the Code Mode MCP pattern fits Vantage, and on what security conditions. |
 | [broker/](broker/) | The query broker: the governed seam the agent calls. Scope enforcement, deterministic redaction, ECS translation, audit log, tests. |
 | [agent/](agent/) | Wiring `query_evidence` into the AiSOC agent: tool schema, reference client, guardrail prompt. |
+| [analyst/](analyst/) | The decision plane: a model-agnostic AI SOC analyst (triage, investigation, hunting, propose-only response) that drives the four capabilities through the broker. Open ECS-aligned schema, pluggable LLM (OpenRouter/local/scripted), fully tested in mock mode. |
 | [mcp_server/](mcp_server/) | MCP server exposing the broker's agent-safe tools to any MCP client — a thin passthrough; the broker stays the control point. |
 | [mappings/ecs-map.yml](mappings/ecs-map.yml) | The ECS ⇄ SOF-ELK field contract. |
 | [detections/](detections/) | Detection-as-code rules, expressed in ECS. |

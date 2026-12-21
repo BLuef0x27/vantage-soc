@@ -1,0 +1,6 @@
+# The analyst depends only on httpx (OpenAI-compatible LLM client + broker calls);
+# everything else is stdlib. The broker's requirements cover the integration test
+# (fastapi, pydantic) and are installed alongside these in CI.
+httpx>=0.27
+# dev/test
+pytest>=8
