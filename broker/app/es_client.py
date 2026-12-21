@@ -75,7 +75,7 @@ def _build_query(data_type: DataType, entity: Entity, window: TimeWindow) -> dic
     return {
         "bool": {
             "filter": [
-                {"term": {data_type.native(_entity_ecs_field(entity)): entity.value}},
+                {"term": {data_type.exact(_entity_ecs_field(entity)): entity.value}},
                 {
                     "range": {
                         data_type.timestamp: {

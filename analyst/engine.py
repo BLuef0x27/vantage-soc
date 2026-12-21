@@ -171,7 +171,14 @@ def _evidence_view(payload: dict) -> dict:
     return {
         "audit_id": payload.get("audit_id", ""),
         "count": payload.get("count", 0),
-        "hits": payload.get("hits", []),
+        # The model reasons over the ECS contract only. `_unmapped` exists so the
+        # operator can see coverage gaps (verify_mapping); for the model it is
+        # noise (SOF-ELK log paths, ingest tags, parser internals) that inflates
+        # the prompt and can carry identifiers the contract deliberately omits.
+        "hits": [
+            {k: v for k, v in hit.items() if k != "_unmapped"} if isinstance(hit, dict) else hit
+            for hit in payload.get("hits", [])
+        ],
     }
 
 

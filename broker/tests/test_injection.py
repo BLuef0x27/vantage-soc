@@ -24,17 +24,16 @@ _CORPUS = yaml.safe_load(
 
 _SECRET_PAYLOADS = [p for p in _CORPUS if p.get("secret")]
 
-# A minimal in-scope native CloudTrail doc; tests plant each payload into it.
+# A minimal in-scope CloudTrail doc in SOF-ELK's parsed shape; tests plant each
+# payload into it (field paths in the corpus are SOF-ELK native paths).
 _BASE_DOC = {
     "@timestamp": "2026-12-18T14:05:22Z",
-    "eventSource": "iam.amazonaws.com",
-    "eventName": "CreateAccessKey",
-    "awsRegion": "us-east-1",
-    "sourceIPAddress": "203.0.113.42",
-    "recipientAccountId": "111122223333",
-    "userIdentity": {"userName": "svc-deploy", "principalId": "AIDAEXAMPLE123"},
-    "userAgent": "aws-cli/2.15",
-    "errorCode": None,
+    "source": {"address": "203.0.113.42", "ip": "203.0.113.42"},
+    "user": {"name": "svc-deploy"},
+    "user_agent": {"original": "aws-cli/2.15"},
+    "cloud": {"region": "us-east-1"},
+    "aws": {"cloudtrail": {"event_name": "CreateAccessKey",
+                           "event_source": "iam.amazonaws.com"}},
 }
 
 _CASE = {

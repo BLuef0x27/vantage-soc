@@ -84,7 +84,8 @@ Full detail, including the agent investigation loop and threat model, is in
 | [mcp_server/](mcp_server/) | MCP server exposing the broker's agent-safe tools **and the whole analyst** (`triage`, `hunt`) to any MCP client — a thin passthrough; the broker stays the control point. |
 | [mappings/ecs-map.yml](mappings/ecs-map.yml) | The ECS ⇄ SOF-ELK field contract. |
 | [detections/](detections/) | Detection-as-code rules, expressed in ECS. |
-| [docker-compose.yml](docker-compose.yml) | v1 topology: Elasticsearch + Kibana + broker. |
+| [docker-compose.yml](docker-compose.yml) | v1 topology: Elasticsearch + Kibana + broker (`ES_URL` points it at an external SOF-ELK VM). |
+| [scripts/gen_cloudtrail_scenario.py](scripts/gen_cloudtrail_scenario.py) | Deterministic synthetic CloudTrail (benign baseline + a full leaked-key attack chain) in native AWS format, for the live SOF-ELK demo. Safe to publish. |
 
 **Start with [DESIGN.md](DESIGN.md)**, then [docs/v1-cloudtrail.md](docs/v1-cloudtrail.md).
 

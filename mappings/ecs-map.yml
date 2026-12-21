@@ -7,21 +7,50 @@
 # A mapping is considered "covered" only when a fixture proves a known event
 # parses into the expected ECS shape (see broker/tests/). Unmapped fields are
 # surfaced by the broker, never silently dropped.
+#
+# aws_cloudtrail was RECONCILED against a live SOF-ELK VM (public/v20260706,
+# Elasticsearch 9.4.3) on 2026-12-21 with `python -m app.verify_mapping`.
+# What that run established about SOF-ELK's CloudTrail parser (6901-aws.conf):
+#   * it already ECS-normalizes most fields (source.ip, user.name, cloud.region,
+#     user_agent.original), so several entries map a field to itself;
+#   * eventName / eventSource / errorCode land under aws.cloudtrail.*, not ECS
+#     event.*  - mapped here so rules keep speaking ECS;
+#   * recipientAccountId and userIdentity.principalId are NOT kept (the parser
+#     drops [raw] at the end), so cloud.account.id and user.id are not offered
+#     for this data type. The account id survives only inside event.original,
+#     which the broker drops (see VANTAGE_DROP_FIELDS);
+#   * string fields are `text` with a `.keyword` sub-field: exact-match (term)
+#     lookups must use the sub-field - see `exact:` below.
 
 aws_cloudtrail:
-  # SOF-ELK index pattern that holds this data type (illustrative).
+  # SOF-ELK writes CloudTrail to aws-YYYY.MM.
   index: "aws-*"
   # Native field that carries the event timestamp, used for time-window scoping.
   timestamp: "@timestamp"
   fields:
-    source.ip:            sourceIPAddress
-    user.name:            userIdentity.userName
-    user.id:              userIdentity.principalId
-    user.roles:           userIdentity.sessionContext.sessionIssuer.userName
-    event.action:         eventName
-    event.provider:       eventSource
-    event.outcome:        errorCode          # absent => success; present => failure
-    cloud.provider:       "@metadata.cloud"  # constant 'aws' for this type
-    cloud.account.id:     recipientAccountId
-    cloud.region:         awsRegion
-    user_agent.original:  userAgent
+    "@timestamp":                                 "@timestamp"       # the model needs time explicitly
+    source.ip:                                    source.ip          # type: ip
+    source.address:                               source.address     # IP or AWS service name
+    user.name:                                    user.name
+    event.action:                                 aws.cloudtrail.event_name
+    event.provider:                               aws.cloudtrail.event_source
+    event.outcome:                                aws.cloudtrail.error_code   # absent => success
+    event.type:                                   aws.cloudtrail.event_type
+    cloud.region:                                 cloud.region
+    user_agent.original:                          user_agent.original
+    # CloudTrail-specific context, kept under the ECS aws.* namespace
+    aws.cloudtrail.user_identity.arn:             aws.cloudtrail.user_identity.arn
+    aws.cloudtrail.user_identity.type:            aws.cloudtrail.user_identity.type
+    aws.cloudtrail.user_identity.access_key_id:   aws.cloudtrail.user_identity.access_key_id
+    aws.cloudtrail.error_message:                 aws.cloudtrail.error_message
+    aws.cloudtrail.request_parameters:            aws.cloudtrail.flattened.request_parameters
+    aws.cloudtrail.response_elements:             aws.cloudtrail.flattened.response_elements
+  # Exact-match native fields for term queries, where the mapped field is `text`.
+  # Fields not listed here are queried on their mapped native name (e.g. source.ip,
+  # which is an `ip` field and matches exactly as-is).
+  exact:
+    user.name:        user.name.keyword
+    source.address:   source.address.keyword
+    event.action:     aws.cloudtrail.event_name.keyword
+    event.provider:   aws.cloudtrail.event_source.keyword
+    event.outcome:    aws.cloudtrail.error_code.keyword

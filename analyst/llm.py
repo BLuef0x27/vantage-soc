@@ -112,6 +112,28 @@ def decision_from_json(text: str) -> Decision:
     return Decision(kind="verdict", verdict=_verdict_from_json(d.get("verdict", d)), raw=d)
 
 
+def _backend_failure(exc: BaseException) -> Decision:
+    """A model backend that errors (HTTP 4xx/5xx, timeout, refused connection,
+    malformed envelope) must not crash the run or drop the alert: it becomes a
+    low-confidence escalate, with the reason recorded for the trace."""
+    detail = str(exc)
+    resp = getattr(exc, "response", None)
+    if resp is not None:
+        try:
+            detail = f"HTTP {resp.status_code}: {resp.text[:300]}"
+        except Exception:  # pragma: no cover - defensive
+            pass
+    return Decision(
+        kind="verdict",
+        verdict=Verdict(
+            disposition="escalate",
+            confidence=0.0,
+            rationale=f"model backend error ({type(exc).__name__}): {detail}",
+        ),
+        raw={"backend_error": type(exc).__name__, "detail": detail[:500]},
+    )
+
+
 def _extract_json(text: str) -> dict[str, Any]:
     """Pull the first JSON object out of a model response (tolerating prose or
     ```json fences around it)."""
@@ -173,15 +195,24 @@ class OpenAICompatibleLLM:
         model: str,
         timeout: float = 60.0,
         temperature: float = 0.0,
+        transport: Any | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.model = model
         self.timeout = timeout
         self.temperature = temperature
+        self._transport = transport  # tests inject httpx.MockTransport
 
     def decide(self, *, system: str, user: str) -> Decision:
         import httpx  # already a project dependency
+
+        try:
+            return self._decide(httpx, system=system, user=user)
+        except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
+            return _backend_failure(exc)
+
+    def _decide(self, httpx, *, system: str, user: str) -> Decision:
 
         headers = {"Content-Type": "application/json"}
         if self.api_key:
@@ -195,13 +226,66 @@ class OpenAICompatibleLLM:
             ],
             "response_format": {"type": "json_object"},
         }
-        with httpx.Client(timeout=self.timeout) as client:
+        with httpx.Client(timeout=self.timeout, transport=self._transport) as client:
             resp = client.post(
                 f"{self.base_url}/chat/completions", headers=headers, json=payload
             )
             resp.raise_for_status()
             data = resp.json()
         content = data["choices"][0]["message"]["content"]
+        return decision_from_json(content)
+
+
+class OllamaLLM:
+    """Ollama's native /api/chat client.
+
+    Why not just the OpenAI-compatible /v1 endpoint: on Ollama it ignores a
+    per-request context size, so a local model is stuck at the server default and
+    a real investigation (alert + memory + several pivots) overflows it. Ollama
+    then rejects the request rather than truncating - the native API lets us set
+    `num_ctx` so the whole case, guardrails included, fits. Evidence never leaves
+    the host.
+    """
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        model: str,
+        num_ctx: int = 32768,
+        timeout: float = 900.0,
+        temperature: float = 0.0,
+        transport: Any | None = None,
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self.num_ctx = num_ctx
+        self.timeout = timeout
+        self.temperature = temperature
+        self._transport = transport
+
+    def decide(self, *, system: str, user: str) -> Decision:
+        import httpx
+
+        try:
+            with httpx.Client(timeout=self.timeout, transport=self._transport) as client:
+                resp = client.post(
+                    f"{self.base_url}/api/chat",
+                    json={
+                        "model": self.model,
+                        "stream": False,
+                        "format": "json",
+                        "messages": [
+                            {"role": "system", "content": system},
+                            {"role": "user", "content": user},
+                        ],
+                        "options": {"temperature": self.temperature, "num_ctx": self.num_ctx},
+                    },
+                )
+                resp.raise_for_status()
+                content = resp.json()["message"]["content"]
+        except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
+            return _backend_failure(exc)
         return decision_from_json(content)
 
 
@@ -224,9 +308,24 @@ def local(model: str | None = None) -> OpenAICompatibleLLM:
     )
 
 
+def ollama(model: str | None = None) -> OllamaLLM:
+    """Local Ollama via its native API, with an explicit context window."""
+    return OllamaLLM(
+        base_url=os.getenv("VANTAGE_OLLAMA_URL", "http://localhost:11434"),
+        model=model or os.getenv("VANTAGE_OLLAMA_MODEL", "llama3.1"),
+        num_ctx=int(os.getenv("VANTAGE_OLLAMA_NUM_CTX", "32768")),
+    )
+
+
 def from_env() -> LLMClient:
-    """Build the configured client. VANTAGE_LLM = openrouter (default) | local."""
+    """Build the configured client.
+
+    VANTAGE_LLM = openrouter (default) | ollama (local, native API) |
+    local (any OpenAI-compatible local server, e.g. llama.cpp).
+    """
     provider = os.getenv("VANTAGE_LLM", "openrouter").lower()
+    if provider == "ollama":
+        return ollama()
     if provider == "local":
         return local()
     return openrouter()

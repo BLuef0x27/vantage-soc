@@ -38,13 +38,14 @@ services:
       context: .
       dockerfile: broker/Dockerfile
     environment:
-      ES_URL: http://elasticsearch:9200
+      # Point at an external SOF-ELK VM with ES_URL (see docs/m1-sof-elk-attach.md).
+      ES_URL: ${ES_URL:-http://elasticsearch:9200}
       ES_API_KEY: ${ES_API_KEY:-}
       VANTAGE_MOCK: ${VANTAGE_MOCK:-0}
       VANTAGE_AUDIT_LOG: /var/log/vantage/audit.jsonl
       VANTAGE_MEMORY_LOG: /var/log/vantage/memory.jsonl
       VANTAGE_DROP_FIELDS: ${VANTAGE_DROP_FIELDS:-}
-      VANTAGE_KIBANA_URL: http://localhost:5601
+      VANTAGE_KIBANA_URL: ${VANTAGE_KIBANA_URL:-http://localhost:5601}
       VANTAGE_KIBANA_INDEX: ${VANTAGE_KIBANA_INDEX:-}
     volumes:
       - vantage-audit:/var/log/vantage

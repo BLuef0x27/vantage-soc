@@ -17,10 +17,11 @@ match:
 
 # Entities the agent is authorized to pivot on for alerts from this rule.
 # These seed the case scope the broker enforces.
+# (No `account` entity: SOF-ELK's CloudTrail parser does not keep the account id,
+#  so the broker cannot scope on it - see mappings/ecs-map.yml.)
 entities:
   - { type: user, field: user.name }
   - { type: ip, field: source.ip }
-  - { type: account, field: cloud.account.id }
 
 window: 15m
 

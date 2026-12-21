@@ -73,11 +73,21 @@ export VANTAGE_LLM=openrouter
 export OPENROUTER_API_KEY=sk-...
 export VANTAGE_MODEL=deepseek/deepseek-chat
 
-# or fully local / offline — evidence never leaves the host
+# or fully local / offline with Ollama — evidence never leaves the host
+export VANTAGE_LLM=ollama
+export VANTAGE_OLLAMA_MODEL=qwen3-coder:30b     # a MoE runs acceptably on CPU
+export VANTAGE_OLLAMA_NUM_CTX=32768             # a real case needs a large context
+
+# or any other OpenAI-compatible local server (llama.cpp, vLLM, LM Studio)
 export VANTAGE_LLM=local
-export VANTAGE_LOCAL_BASE_URL=http://localhost:11434/v1
-export VANTAGE_LOCAL_MODEL=llama3.1
+export VANTAGE_LOCAL_BASE_URL=http://localhost:8000/v1
+export VANTAGE_LOCAL_MODEL=<model>
 ```
+
+Prefer `ollama` over `local` for Ollama: its `/v1` endpoint ignores a per-request
+context size, so a multi-pivot case overflows the server default and Ollama rejects it.
+Any backend failure (HTTP error, timeout, refused connection, malformed reply) becomes a
+low-confidence `escalate` verdict — the analyst never crashes or drops the alert.
 
 The orchestrator opens a case (seeding scope from the firing rule) before the
 analyst runs; the analyst receives the `case_id` and can only reach evidence

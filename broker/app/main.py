@@ -28,14 +28,29 @@ from .scope import CaseScope, Entity, ScopeError, TimeWindow, check_request
 _MAP_PATH = os.getenv(
     "VANTAGE_ECS_MAP", str(Path(__file__).resolve().parents[2] / "mappings" / "ecs-map.yml")
 )
-_DROP_FIELDS = frozenset(
-    f.strip()
-    for f in os.getenv(
-        "VANTAGE_DROP_FIELDS",
+# Fields masked wholesale before evidence reaches the model (paths in the
+# ECS-projected doc). `_unmapped.event.original` is SOF-ELK's copy of the entire
+# raw event: passing it through would bypass the ECS contract entirely (account
+# id, ARNs, request bodies), so it is dropped by default.
+_DEFAULT_DROP_FIELDS = ",".join(
+    [
         "aws.cloudtrail.response_elements.credentials.secret_access_key",
-    ).split(",")
-    if f.strip()
+        "_unmapped.event.original",
+    ]
 )
+# `or` (not a getenv default): docker compose passes VANTAGE_DROP_FIELDS="" when
+# unset, which must fall back to the safe default rather than disable dropping.
+def _parse_drop_fields(raw: str | None) -> frozenset[str]:
+    """Unset, empty, or whitespace-only -> the safe default list. Never an empty set."""
+    fields = frozenset(f.strip() for f in (raw or "").split(",") if f.strip())
+    return fields or _parse_default()
+
+
+def _parse_default() -> frozenset[str]:
+    return frozenset(f.strip() for f in _DEFAULT_DROP_FIELDS.split(",") if f.strip())
+
+
+_DROP_FIELDS = _parse_drop_fields(os.getenv("VANTAGE_DROP_FIELDS"))
 _KIBANA_URL = os.getenv("VANTAGE_KIBANA_URL", "http://localhost:5601")
 _KIBANA_INDEX = os.getenv("VANTAGE_KIBANA_INDEX", "")  # Kibana data-view id; falls back to the data type's index
 _ENTITY_ECS = {
@@ -112,6 +127,14 @@ def query_evidence(req: QueryRequest) -> dict[str, object]:
 
     entity = Entity(req.entity.type, req.entity.value)
     window = req.window.to_window()
+
+    # 0. the entity type must be queryable for this data type (e.g. SOF-ELK's
+    #    CloudTrail parser keeps no account id, so `account` is not offered)
+    try:
+        data_type.exact(_ENTITY_ECS[entity.type])
+    except MappingError as exc:
+        audit.record("query.unsupported_entity", case_id=req.case_id, reason=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     # 1. scope check (in code, before any query)
     try:

@@ -60,7 +60,7 @@ def test_kibana_link_is_scoped_to_entity_and_window():
     assert resp.status_code == 200
     url = resp.json()["url"]
     assert "/app/discover" in url
-    assert "sourceIPAddress" in url          # native field, via the ECS contract
+    assert "source.ip" in url               # SOF-ELK native field, via the ECS contract
     assert "198.51.100.200" in url
     assert "2026-12-18T14:00:00" in url      # case window start
 

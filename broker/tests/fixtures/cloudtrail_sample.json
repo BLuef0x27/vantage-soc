@@ -1,35 +1,119 @@
 [
   {
     "@timestamp": "2026-12-18T14:05:22Z",
-    "eventSource": "iam.amazonaws.com",
-    "eventName": "CreateAccessKey",
-    "awsRegion": "us-east-1",
-    "sourceIPAddress": "203.0.113.42",
-    "recipientAccountId": "111122223333",
-    "userIdentity": { "userName": "svc-deploy", "principalId": "AIDAEXAMPLE123" },
-    "userAgent": "aws-cli/2.15 Python/3.12 token=AKIAIOSFODNN7EXAMPLE",
-    "errorCode": null
+    "labels": {
+      "type": "aws"
+    },
+    "sof-elk": {
+      "base_index": "aws"
+    },
+    "tags": [
+      "filebeat",
+      "aws_log"
+    ],
+    "source": {
+      "address": "203.0.113.42",
+      "ip": "203.0.113.42"
+    },
+    "user": {
+      "name": "svc-deploy"
+    },
+    "user_agent": {
+      "original": "aws-cli/2.15 Python/3.12 token=AKIAIOSFODNN7EXAMPLE"
+    },
+    "cloud": {
+      "region": "us-east-1"
+    },
+    "aws": {
+      "cloudtrail": {
+        "event_name": "CreateAccessKey",
+        "event_source": "iam.amazonaws.com",
+        "event_type": "AwsApiCall",
+        "user_identity": {
+          "type": "IAMUser",
+          "arn": "arn:aws:iam::111122223333:user/svc-deploy",
+          "access_key_id": "AKIAEXAMPLELEAKED001"
+        }
+      }
+    },
+    "event": {
+      "original": "{\"eventName\": \"CreateAccessKey\", \"eventSource\": \"iam.amazonaws.com\", \"sourceIPAddress\": \"203.0.113.42\", \"recipientAccountId\": \"111122223333\", \"userIdentity\": {\"userName\": \"svc-deploy\", \"accessKeyId\": \"AKIAEXAMPLELEAKED001\", \"principalId\": \"AIDAEXAMPLE123\"}, \"userAgent\": \"aws-cli/2.15 Python/3.12 token=AKIAIOSFODNN7EXAMPLE\"}"
+    }
   },
   {
     "@timestamp": "2026-12-18T14:06:10Z",
-    "eventSource": "signin.amazonaws.com",
-    "eventName": "ConsoleLogin",
-    "awsRegion": "us-east-1",
-    "sourceIPAddress": "203.0.113.42",
-    "recipientAccountId": "111122223333",
-    "userIdentity": { "userName": "svc-deploy", "principalId": "AIDAEXAMPLE123" },
-    "userAgent": "Mozilla/5.0",
-    "errorCode": null
+    "labels": {
+      "type": "aws"
+    },
+    "sof-elk": {
+      "base_index": "aws"
+    },
+    "tags": [
+      "filebeat",
+      "aws_log"
+    ],
+    "source": {
+      "address": "203.0.113.42",
+      "ip": "203.0.113.42"
+    },
+    "user": {
+      "name": "svc-deploy"
+    },
+    "user_agent": {
+      "original": "Mozilla/5.0"
+    },
+    "cloud": {
+      "region": "us-east-1"
+    },
+    "aws": {
+      "cloudtrail": {
+        "event_name": "ConsoleLogin",
+        "event_source": "signin.amazonaws.com",
+        "event_type": "AwsApiCall",
+        "user_identity": {
+          "type": "IAMUser",
+          "arn": "arn:aws:iam::111122223333:user/svc-deploy",
+          "access_key_id": "AKIAEXAMPLELEAKED001"
+        }
+      }
+    }
   },
   {
     "@timestamp": "2026-12-18T09:00:00Z",
-    "eventSource": "s3.amazonaws.com",
-    "eventName": "GetObject",
-    "awsRegion": "us-west-2",
-    "sourceIPAddress": "198.51.100.7",
-    "recipientAccountId": "111122223333",
-    "userIdentity": { "userName": "analyst", "principalId": "AIDAEXAMPLE999" },
-    "userAgent": "aws-sdk-go",
-    "errorCode": null
+    "labels": {
+      "type": "aws"
+    },
+    "sof-elk": {
+      "base_index": "aws"
+    },
+    "tags": [
+      "filebeat",
+      "aws_log"
+    ],
+    "source": {
+      "address": "198.51.100.7",
+      "ip": "198.51.100.7"
+    },
+    "user": {
+      "name": "analyst"
+    },
+    "user_agent": {
+      "original": "aws-sdk-go"
+    },
+    "cloud": {
+      "region": "us-east-1"
+    },
+    "aws": {
+      "cloudtrail": {
+        "event_name": "GetObject",
+        "event_source": "s3.amazonaws.com",
+        "event_type": "AwsApiCall",
+        "user_identity": {
+          "type": "IAMUser",
+          "arn": "arn:aws:iam::111122223333:user/analyst",
+          "access_key_id": "AKIAEXAMPLEANALYST01"
+        }
+      }
+    }
   }
 ]

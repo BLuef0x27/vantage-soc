@@ -6,7 +6,7 @@ Kept deliberately small: the mapping lives as reviewable data, not in code.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +23,7 @@ class DataType:
     index: str
     timestamp: str
     _ecs_to_native: dict[str, str]
+    _exact: dict[str, str] = field(default_factory=dict)
 
     def native(self, ecs_field: str) -> str:
         try:
@@ -31,6 +32,17 @@ class DataType:
             raise MappingError(
                 f"ECS field '{ecs_field}' is not mapped for data type '{self.name}'"
             ) from exc
+
+    def exact(self, ecs_field: str) -> str:
+        """Native field to use for an exact-match (term) lookup on ``ecs_field``.
+
+        SOF-ELK maps most strings as ``text`` with a ``.keyword`` sub-field; a
+        term query against the analyzed text field silently matches nothing.
+        The contract's ``exact:`` section names the keyword sub-field; fields
+        without an entry (e.g. ``ip``-typed ones) are exact on their native name.
+        """
+        native = self.native(ecs_field)  # raises MappingError if unmapped
+        return self._exact.get(ecs_field, native)
 
     def to_ecs(self, native_doc: dict[str, Any]) -> dict[str, Any]:
         """Project a native source document into ECS field names.
@@ -61,6 +73,7 @@ class EcsMap:
                 index=spec["index"],
                 timestamp=spec.get("timestamp", "@timestamp"),
                 _ecs_to_native=dict(spec.get("fields", {})),
+                _exact=dict(spec.get("exact", {})),
             )
 
     @classmethod
