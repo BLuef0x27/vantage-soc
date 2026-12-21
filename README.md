@@ -81,7 +81,7 @@ Full detail, including the agent investigation loop and threat model, is in
 | [broker/](broker/) | The query broker: the governed seam the agent calls. Scope enforcement, deterministic redaction, ECS translation, audit log, tests. |
 | [agent/](agent/) | Wiring `query_evidence` into the AiSOC agent: tool schema, reference client, guardrail prompt. |
 | [analyst/](analyst/) | The decision plane: a model-agnostic AI SOC analyst (triage, investigation, hunting, propose-only response) that drives the four capabilities through the broker. Open ECS-aligned schema, pluggable LLM (OpenRouter/local/scripted), fully tested in mock mode. |
-| [mcp_server/](mcp_server/) | MCP server exposing the broker's agent-safe tools to any MCP client — a thin passthrough; the broker stays the control point. |
+| [mcp_server/](mcp_server/) | MCP server exposing the broker's agent-safe tools **and the whole analyst** (`triage`, `hunt`) to any MCP client — a thin passthrough; the broker stays the control point. |
 | [mappings/ecs-map.yml](mappings/ecs-map.yml) | The ECS ⇄ SOF-ELK field contract. |
 | [detections/](detections/) | Detection-as-code rules, expressed in ECS. |
 | [docker-compose.yml](docker-compose.yml) | v1 topology: Elasticsearch + Kibana + broker. |

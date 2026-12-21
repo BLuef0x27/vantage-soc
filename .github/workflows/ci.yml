@@ -47,8 +47,17 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r mcp_server/requirements.txt
-      - name: Import MCP server (validates FastMCP wiring)
-        run: python -c "import mcp_server.server as s; assert s.mcp is not None; print('mcp server imports ok')"
+      - name: Import MCP server and assert tools are registered
+        run: |
+          python - <<'PY'
+          import asyncio
+          import mcp_server.server as s
+          assert s.mcp is not None
+          names = {t.name for t in asyncio.run(s.mcp.list_tools())}
+          expected = {"query_evidence", "recall_memory", "triage", "hunt"}
+          assert expected <= names, f"missing MCP tools: {expected - names}"
+          print("mcp server imports ok; tools:", sorted(names))
+          PY
 
   demo:
     runs-on: ubuntu-latest

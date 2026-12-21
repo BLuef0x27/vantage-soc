@@ -6,10 +6,20 @@ place scope and redaction are enforced.
 
 ## What it exposes
 
+Two layers: the governed evidence reads, and the whole analyst.
+
 | MCP tool | Maps to | Notes |
 |---|---|---|
 | `query_evidence` | broker `POST /query_evidence` | Read-only, scoped, redacted. |
 | `recall_memory` | broker `GET /memory` | Prior verdicts for an entity. |
+| `triage` | `analyst.service.run_triage` | Runs the full analyst on one alert inside an already-open case → proposed verdict + ATT&CK + propose-only actions + replayable trace. |
+| `hunt` | `analyst.service.run_hunt` | Hypothesis-driven hunt inside an already-open case → findings tied to evidence. |
+
+`triage` and `hunt` let another agent (AiSOC, Claude, Cursor, Continue) drive a whole
+investigation, not just pull evidence. They run **inside a case the orchestrator already
+opened** (they take a `case_id`): they never open a case or seed scope, every pivot they make is
+still scoped and redacted by the broker, and their response actions are **propose-only**. Running
+them requires a model configured via `VANTAGE_LLM` (OpenRouter default, or `local` for offline).
 
 **Deliberately NOT exposed:** `open_case` and `submit_verdict`. Seeding case scope and writing
 verdicts are orchestrator / analyst actions — an agent must not be able to do them, so they are
