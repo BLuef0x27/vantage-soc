@@ -94,7 +94,7 @@ def test_human_approval_executes_dry_run(client):
 @pytest.mark.parametrize("approver,code", [
     ("vantage-analyst", 403),   # the submitter approving itself
     ("policy:auto", 403),       # reserved identity
-    ("", 422),                  # anonymous
+    ("", 403),                  # anonymous: an audited policy denial (asserted mode)
 ])
 def test_approver_rules(client, approver, code):
     p = _one(client, "disable_user", "user", "svc-deploy")

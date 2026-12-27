@@ -4,5 +4,7 @@ fastapi>=0.110,<1
 uvicorn[standard]>=0.29,<1
 pydantic>=2.6,<3
 httpx>=0.27
+# BF4: Ed25519 verification of signed approvals (approver authN)
+cryptography>=42,<46
 # dev/test
 pytest>=8

@@ -86,10 +86,14 @@ python -m uvicorn action_broker.main:app --host 127.0.0.1 --port 8081   # from t
 
 ## Known limitations (v1)
 
-- **Approver identity is asserted, not authenticated.** Anyone who can reach
-  this API can claim to be an approver. That is why compose binds it to
-  `127.0.0.1` only. Before exposing it, put it behind an authenticating proxy
-  (OIDC/mTLS) and take the approver from the verified identity, not the body.
+- **Approver identity:** signed approvals (BF4) close the original v1 gap. Set
+  `VANTAGE_APPROVER_KEYS` to a registry of approver public keys and every
+  approval must carry an Ed25519 signature over the exact proposal_id + decision;
+  identity comes from the verified key, not the request body, and a signature
+  cannot be replayed onto another proposal or decision. Generate keys and sign
+  with `scripts/approver.py`. With **no** registry the broker falls back to the
+  asserted-approver behavior, which is safe only on `127.0.0.1` or behind an
+  authenticating proxy.
 - Proposals live in memory (like the query broker's cases); a restart drops
   pending ones. The audit log is durable.
 - No two-person rule yet for irreversible actions (`isolate_host`); one

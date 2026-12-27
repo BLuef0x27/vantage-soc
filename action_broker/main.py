@@ -13,9 +13,12 @@ Endpoints are for the orchestrator (submit) and for human approvers (decide,
 roll back). None is exposed to the agent: the MCP server does not wrap this
 service, and the agent never holds the executor's credentials.
 
-v1 limitation, by design of this increment: approver identity is asserted in
-the request body, not authenticated. Run this service on a restricted network
-(or behind an authenticating proxy) — see docs/action-broker.md.
+Approver authentication (BF4): when an approver registry is configured
+(VANTAGE_APPROVER_KEYS), an approval must carry an Ed25519 signature over the
+exact proposal_id + decision, and the approver identity comes from the verified
+key — the caller cannot name someone else (authn.py). With no registry, the
+broker falls back to the v1 asserted-approver behavior, which is only safe on a
+restricted network or behind an authenticating proxy.
 
 Run (from the repo root):
     python -m uvicorn action_broker.main:app --port 8081
@@ -31,7 +34,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from . import audit, executors, policy
+from . import audit, authn, executors, policy
 from .scope_source import QueryBrokerScope, ScopeSource
 
 app = FastAPI(title="Vantage action broker", version="0.1")
@@ -45,6 +48,7 @@ class _State:
     executor: Any = field(default_factory=executors.from_env)
     ttl_s: float = float(os.getenv("VANTAGE_PROPOSAL_TTL_S", "86400"))
     auto_approve: frozenset[str] = field(default_factory=policy.auto_approve_actions)
+    approvers: authn.ApproverRegistry = field(default_factory=authn.ApproverRegistry.from_env)
     proposals: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
@@ -74,7 +78,13 @@ class SubmitRequest(BaseModel):
 
 
 class DecisionRequest(BaseModel):
-    approver: str = Field(min_length=1)
+    # In asserted mode (no approver registry) `approver` names the human. When
+    # an approver registry is configured, identity comes from a verified Ed25519
+    # signature instead (key_id + signature over the proposal_id + decision), and
+    # `approver` is ignored.
+    approver: str = ""
+    key_id: str = ""
+    signature: str = ""
     note: str = ""
     acknowledge_out_of_scope: bool = False
 
@@ -105,6 +115,23 @@ def _get(pid: str) -> dict[str, Any]:
 def _deny(pid: str, exc: Exception, event: str) -> None:
     audit.record(event, proposal_id=pid, reason=str(exc))
     raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
+def _resolve_approver(req: "DecisionRequest", pid: str, decision: str) -> str:
+    """The verified approver identity for a decision.
+
+    With an approver registry configured, identity comes from an Ed25519
+    signature over (proposal_id, decision) - the caller cannot name someone else.
+    Without one, the broker falls back to the asserted `approver` (localhost /
+    proxied v1 only)."""
+    if STATE.approvers.enforced:
+        try:
+            return STATE.approvers.verify(
+                req.key_id, req.signature, authn.approval_message(pid, decision)
+            )
+        except authn.AuthnError as exc:
+            _deny(pid, exc, "approval.denied_authn")
+    return req.approver
 
 
 def _execute(p: dict[str, Any], approver: str) -> None:
@@ -199,8 +226,9 @@ def approve(pid: str, req: DecisionRequest) -> dict[str, Any]:
     p = _get(pid)
     if p["status"] != "pending":
         raise HTTPException(status_code=409, detail=f"proposal is {p['status']}, not pending")
+    approver = _resolve_approver(req, pid, authn.APPROVE)  # verified identity (or asserted v1)
     try:
-        policy.check_approver(req.approver, p["submitted_by"])
+        policy.check_approver(approver, p["submitted_by"])
         policy.check_action(p["action"], p["target"])  # catalog may have changed since submit
     except policy.PolicyError as exc:
         _deny(pid, exc, "approval.denied")
@@ -211,7 +239,7 @@ def approve(pid: str, req: DecisionRequest) -> dict[str, Any]:
     except policy.PolicyError as exc:
         _deny(pid, exc, "approval.denied")
 
-    p.update(decided_by=req.approver.strip(), decided_at=_now(), decision_note=req.note,
+    p.update(decided_by=approver.strip(), decided_at=_now(), decision_note=req.note,
              acknowledged_out_of_scope=bool(p["out_of_scope"] and req.acknowledge_out_of_scope))
     audit.record("proposal.approved", proposal_id=pid, case_id=p["case_id"],
                  approver=p["decided_by"], out_of_scope=p["out_of_scope"], note=req.note)
@@ -224,7 +252,8 @@ def reject(pid: str, req: DecisionRequest) -> dict[str, Any]:
     p = _get(pid)
     if p["status"] != "pending":
         raise HTTPException(status_code=409, detail=f"proposal is {p['status']}, not pending")
-    p.update(status="rejected", decided_by=req.approver.strip(), decided_at=_now(),
+    approver = _resolve_approver(req, pid, authn.REJECT)
+    p.update(status="rejected", decided_by=approver.strip(), decided_at=_now(),
              decision_note=req.note)
     audit.record("proposal.rejected", proposal_id=pid, case_id=p["case_id"],
                  approver=p["decided_by"], note=req.note)
@@ -238,8 +267,9 @@ def rollback(pid: str, req: DecisionRequest) -> dict[str, Any]:
         raise HTTPException(status_code=409, detail=f"proposal is {p['status']}, not executed")
     if not p["reversible"]:
         raise HTTPException(status_code=409, detail=f"action '{p['action']}' is not reversible")
+    approver = _resolve_approver(req, pid, authn.ROLLBACK)
     try:
-        policy.check_approver(req.approver, p["submitted_by"])
+        policy.check_approver(approver, p["submitted_by"])
     except policy.PolicyError as exc:
         _deny(pid, exc, "rollback.denied")
     try:
@@ -247,7 +277,7 @@ def rollback(pid: str, req: DecisionRequest) -> dict[str, Any]:
     except Exception as exc:
         audit.record("action.rollback_failed", proposal_id=pid, error=f"{type(exc).__name__}: {exc}")
         raise HTTPException(status_code=502, detail=f"rollback failed: {exc}") from exc
-    p.update(status="rolled_back", rolled_back_by=req.approver.strip(), rolled_back_at=_now(),
+    p.update(status="rolled_back", rolled_back_by=approver.strip(), rolled_back_at=_now(),
              rollback_note=req.note)
     audit.record("action.rolled_back", proposal_id=pid, case_id=p["case_id"],
                  approver=p["rolled_back_by"], note=req.note)
