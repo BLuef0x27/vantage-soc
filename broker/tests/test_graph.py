@@ -159,6 +159,39 @@ def test_action_broker_trail_extends_the_investigation_graph():
     assert g.to_dict()["stats"]["actions"] == 1
 
 
+def test_findings_enrich_the_graph_with_attack_and_receipts():
+    """A persisted finding carries ATT&CK + severity onto the case's finding
+    node and links it `supported-by` to the exact evidence that proves it."""
+    w = ["2026-12-18T14:00:00", "2026-12-18T15:00:00"]
+    audit_records = [
+        {"event": "case.create", "case_id": "F1", "indices": ["aws-*"]},
+        {"event": "query.ok", "audit_id": "q1", "case_id": "F1",
+         "data_type": "aws_cloudtrail", "entity": "ip:203.0.113.42",
+         "window": w, "result_count": 2},
+        {"event": "query.ok", "audit_id": "q2", "case_id": "F1",
+         "data_type": "aws_cloudtrail", "entity": "user:svc-deploy",
+         "window": w, "result_count": 1},
+        {"event": "verdict", "case_id": "F1", "disposition": "true_positive", "entities": 1},
+    ]
+    finding_records = [
+        {"case_id": "F1", "summary": "IAM key abuse", "severity": "high",
+         "mitre": ["T1098.001", "T1078"],
+         "entities": [{"type": "ip", "value": "203.0.113.42"}],
+         "evidence_audit_ids": ["q1", "q2"]},
+    ]
+
+    g = graph.build(audit_records, (), (), finding_records)
+    f = {n.id: n for n in g.nodes}["finding:F1"]
+    assert f.attrs.get("severity") == "high"
+    assert set(f.attrs.get("technique", [])) == {"T1098.001", "T1078"}
+
+    rels = {(e.src, e.rel, e.dst) for e in g.edges}
+    assert ("finding:F1", "supported-by", "evid:q1") in rels   # receipts
+    assert ("finding:F1", "supported-by", "evid:q2") in rels
+    assert ("finding:F1", "dispositions", graph.entity_id("ip", "203.0.113.42")) in rels
+    assert g.to_dict()["stats"]["findings"] == 1
+
+
 def test_replay_is_pure_read_no_new_writes(flow):
     """Building the graph must not mutate the logs it reads."""
     _, audit_path, mem_path = flow

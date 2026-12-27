@@ -51,6 +51,7 @@ class AnalystEngine:
 
         verdict = self._run_loop(system, user_prompt, evidence, mode="triage")
         verdict = self._finalize_verdict(verdict, inherit_mitre=alert.mitre)
+        self._anchor_findings(verdict, evidence)
         return AnalystResult(
             case_id=self.tools.case_id,
             mode="triage",
@@ -80,6 +81,7 @@ class AnalystEngine:
 
         verdict = self._run_loop(system, user_prompt, evidence, mode="hunt")
         verdict = self._finalize_verdict(verdict, inherit_mitre=[])
+        self._anchor_findings(verdict, evidence)
         return AnalystResult(
             case_id=self.tools.case_id,
             mode="hunt",
@@ -158,6 +160,31 @@ class AnalystEngine:
         merged_mitre = list(dict.fromkeys([*inherit_mitre, *verdict.mitre]))
         verdict.proposed_actions = clean_actions
         verdict.mitre = merged_mitre
+        return verdict
+
+    def _anchor_findings(self, verdict: Verdict, evidence: list[dict]) -> Verdict:
+        """Bind each finding to evidence that was ACTUALLY gathered, not to what
+        the model claims. The broker returns an `audit_id` for every pivot; those
+        ids are the receipts. The model is not the authority on what evidence
+        exists, so a cited id that was never gathered is dropped, and a finding
+        that cites nothing real is anchored to the whole evidence set instead."""
+        gathered = [
+            e["result"]["audit_id"]
+            for e in evidence
+            if isinstance(e.get("result"), dict) and e["result"].get("audit_id")
+        ]
+        gathered_set = set(gathered)
+        for f in verdict.findings:
+            cited = [a for a in f.evidence_audit_ids if a in gathered_set]
+            dropped = len(f.evidence_audit_ids) - len(cited)
+            if dropped:
+                self.tools.trace.append(
+                    ReasoningStep(
+                        kind="observation",
+                        detail={"dropped_fabricated_evidence_refs": dropped},
+                    )
+                )
+            f.evidence_audit_ids = cited or list(gathered)
         return verdict
 
 

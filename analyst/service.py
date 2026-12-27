@@ -108,3 +108,33 @@ def submit_proposals(
         )
         resp.raise_for_status()
         return resp.json()
+
+
+def record_findings(
+    *,
+    case_id: str,
+    result: dict[str, Any],
+    broker_url: str | None = None,
+    transport: Any | None = None,
+) -> dict[str, Any]:
+    """Persist a run's findings to the query broker's append-only findings log.
+
+    First-class, ATT&CK-tagged findings carry the `evidence_audit_ids` the engine
+    already reconciled against evidence actually gathered - so the dual graph can
+    replay them with real receipts. A run with no findings records nothing.
+    """
+    import os
+
+    import httpx
+
+    found = result.get("findings") or []
+    if not found:
+        return {"case_id": case_id, "recorded": 0}
+    url = broker_url or os.getenv("VANTAGE_BROKER_URL", "http://broker:8080")
+    with httpx.Client(timeout=15.0, transport=transport) as client:
+        resp = client.post(
+            f"{url.rstrip('/')}/findings",
+            json={"case_id": case_id, "findings": found},
+        )
+        resp.raise_for_status()
+        return resp.json()

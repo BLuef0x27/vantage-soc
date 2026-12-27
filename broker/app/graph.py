@@ -34,6 +34,16 @@ from typing import Any, Iterable
 ENTITY = "entity"
 INVESTIGATION = "investigation"
 
+# finding severity, ranked so the case node can carry the highest
+_SEV_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
+
+
+def _max_sev(a: str | None, b: str | None) -> str:
+    ra = _SEV_RANK.get((a or "info").lower(), 0)
+    rb = _SEV_RANK.get((b or "info").lower(), 0)
+    return (a or "info") if ra >= rb else (b or "info")
+
+
 # action-broker audit events -> the status an action node carries
 _ACTION_STATUS = {
     "proposal.submitted": "pending",
@@ -228,6 +238,46 @@ class VantageGraphs:
                 self._add_edge(aid, eid, rel="acts-on", kind=ANCHOR)
         return self
 
+    def ingest_findings(
+        self, records: Iterable[dict[str, Any]]
+    ) -> "VantageGraphs":
+        """Fold persisted first-class findings into the investigation graph.
+
+        A finding carries its ATT&CK technique, severity, and the
+        `evidence_audit_ids` that prove it. Those enrich the case's finding node
+        and - the ARTEX "findings with receipts" parity - link it by
+        `supported-by` to the exact evidence nodes (keyed by audit_id) that
+        justify it. Multiple findings per case are aggregated onto the one
+        finding node: techniques unioned, the highest severity kept.
+        """
+        for rec in records:
+            case_id = rec.get("case_id")
+            if not case_id:
+                continue
+            fid = self._finding(case_id)
+            cur = self._nodes[fid].attrs
+            technique = list(
+                dict.fromkeys([*cur.get("technique", []), *rec.get("mitre", [])])
+            )
+            severity = _max_sev(cur.get("severity"), rec.get("severity"))
+            self._add_node(
+                fid,
+                kind="finding",
+                graph=INVESTIGATION,
+                label=cur.get("summary") or rec.get("summary") or f"finding {case_id}",
+                technique=technique,
+                severity=severity,
+                summary=cur.get("summary") or rec.get("summary"),
+            )
+            for ent in rec.get("entities", []):
+                if ent.get("type") and ent.get("value"):
+                    eid = self._entity(ent["type"], ent["value"], case_id=case_id)
+                    self._add_edge(fid, eid, rel="dispositions", kind=ANCHOR)
+            for aid in rec.get("evidence_audit_ids", []):
+                # receipts: the finding is supported by this exact broker call
+                self._add_edge(fid, f"evid:{aid}", rel="supported-by", kind=INTRA)
+        return self
+
     def _ingest_pivot(self, rec: dict[str, Any]) -> None:
         case_id = rec["case_id"]
         audit_id = rec.get("audit_id", "")
@@ -343,6 +393,7 @@ class VantageGraphs:
                     1 for n in self._nodes.values() if n.graph == INVESTIGATION
                 ),
                 "actions": sum(1 for n in self._nodes.values() if n.kind == "action"),
+                "findings": sum(1 for n in self._nodes.values() if n.kind == "finding"),
                 "anchors": len(self.anchors()),
             },
         }
@@ -368,12 +419,14 @@ def build(
     audit_records: Iterable[dict[str, Any]],
     memory_records: Iterable[dict[str, Any]] = (),
     action_records: Iterable[dict[str, Any]] = (),
+    finding_records: Iterable[dict[str, Any]] = (),
 ) -> VantageGraphs:
     """Build both graphs from in-memory record lists (the testable core)."""
     return (
         VantageGraphs()
         .ingest_audit(audit_records)
         .ingest_action_audit(action_records)
+        .ingest_findings(finding_records)
         .ingest_memory(memory_records)
         .finalize()
     )
@@ -383,11 +436,13 @@ def from_logs(
     audit_path: str | Path,
     memory_path: str | Path | None = None,
     action_path: str | Path | None = None,
+    findings_path: str | Path | None = None,
 ) -> VantageGraphs:
     """Build both graphs by replaying the on-disk query-broker audit, the action-
-    broker audit, and institutional memory."""
+    broker audit, institutional memory, and the first-class findings log."""
     return build(
         _read_jsonl(audit_path),
         _read_jsonl(memory_path) if memory_path else (),
         _read_jsonl(action_path) if action_path else (),
+        _read_jsonl(findings_path) if findings_path else (),
     )
