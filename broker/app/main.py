@@ -62,6 +62,15 @@ _ENTITY_ECS = {
 
 app = FastAPI(title="Vantage query broker", version="0.1")
 
+# The read-only cockpit (BF3) is a static, dependency-free UI over the read
+# endpoints below. Served here so it is same-origin with the API and needs no
+# separate web server. Guarded: absent in deployments that don't ship it.
+_COCKPIT_DIR = Path(__file__).resolve().parents[2] / "cockpit"
+if _COCKPIT_DIR.is_dir():
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/cockpit", StaticFiles(directory=str(_COCKPIT_DIR), html=True), name="cockpit")
+
 ecs_map = EcsMap.load(_MAP_PATH)
 store = EvidenceStore()
 CASES: dict[str, CaseScope] = {}

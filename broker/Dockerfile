@@ -8,6 +8,7 @@ RUN pip install --no-cache-dir -r broker/requirements.txt
 
 COPY broker/ broker/
 COPY mappings/ mappings/
+COPY cockpit/ cockpit/
 
 WORKDIR /app/broker
 EXPOSE 8080

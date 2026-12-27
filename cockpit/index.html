@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vantage Cockpit</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">▞</span>
+      <div>
+        <h1>Vantage Cockpit</h1>
+        <p class="sub">Autonomous defensive operations — read-only receipts view</p>
+      </div>
+    </div>
+    <div id="stats" class="stats" aria-live="polite"></div>
+    <button id="refresh" class="btn" title="Reload from the broker">↻ Refresh</button>
+  </header>
+
+  <main class="layout">
+    <nav class="sidebar">
+      <h2>Missions</h2>
+      <ul id="missions" class="missions"></ul>
+    </nav>
+
+    <section class="content">
+      <div class="tabs">
+        <button class="tab is-active" data-tab="mission">Mission</button>
+        <button class="tab" data-tab="assets">Assets</button>
+      </div>
+
+      <div id="tab-mission" class="tabpane is-active">
+        <div id="mission-detail" class="empty">Select a mission on the left.</div>
+      </div>
+
+      <div id="tab-assets" class="tabpane">
+        <div id="assets" class="empty">Loading…</div>
+      </div>
+    </section>
+  </main>
+
+  <div id="error" class="error" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
