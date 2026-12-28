@@ -18,7 +18,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from . import audit, memory
+from . import audit, graph, memory
 from .ecs import EcsMap, MappingError
 from .es_client import EvidenceStore
 from .kibana import discover_link
@@ -251,3 +251,52 @@ def kibana_link(case_id: str, data_type: str, entity_type: str, entity_value: st
     )
     audit.record("kibana_link", case_id=case_id, entity=f"{entity_type}:{entity_value}")
     return {"url": url}
+
+
+# -- dual-graph read model (DESIGN-blue-fusion.md section 4) ---------------
+#
+# Read-only. The graphs are DERIVED by replaying the append-only audit log and
+# institutional memory - no new write path, no new trust surface. These endpoints
+# back the receipts cockpit; they never query Elasticsearch and hold no credential.
+
+
+def _build_graphs() -> graph.VantageGraphs:
+    # the action broker keeps its own log; fold it in when its path is configured
+    action_log = os.getenv("VANTAGE_ACTION_AUDIT_LOG")
+    return graph.from_logs(audit._AUDIT_PATH, memory._MEM_PATH, action_log)
+
+
+@app.get("/graph")
+def get_graph(view: str | None = None) -> dict[str, object]:
+    """The dual graph. ``view=entity`` or ``view=investigation`` for one side."""
+    if view not in (None, graph.ENTITY, graph.INVESTIGATION):
+        raise HTTPException(
+            status_code=400,
+            detail=f"view must be '{graph.ENTITY}' or '{graph.INVESTIGATION}'",
+        )
+    return _build_graphs().to_dict(view=view)
+
+
+@app.get("/cases/{case_id}/graph")
+def get_case_graph(case_id: str) -> dict[str, object]:
+    """The investigation subgraph and anchored entities for one mission/case."""
+    g = _build_graphs()
+    want = f"case:{case_id}"
+    node_ids = {
+        n.id
+        for n in g.nodes
+        if n.attrs.get("case_id") == case_id or n.id == want
+    }
+    # pull in evidence/entities reachable from the case's nodes
+    for e in g.edges:
+        if e.src in node_ids:
+            node_ids.add(e.dst)
+    nodes = [n.to_dict() for n in g.nodes if n.id in node_ids]
+    edges = [
+        e.to_dict()
+        for e in g.edges
+        if e.src in node_ids and e.dst in node_ids
+    ]
+    if not nodes:
+        raise HTTPException(status_code=404, detail=f"no graph for case {case_id}")
+    return {"case_id": case_id, "nodes": nodes, "edges": edges}
