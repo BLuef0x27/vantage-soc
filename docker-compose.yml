@@ -44,6 +44,10 @@ services:
       VANTAGE_MOCK: ${VANTAGE_MOCK:-0}
       VANTAGE_AUDIT_LOG: /var/log/vantage/audit.jsonl
       VANTAGE_MEMORY_LOG: /var/log/vantage/memory.jsonl
+      VANTAGE_FINDINGS_LOG: /var/log/vantage/findings.jsonl
+      # the action broker writes here on the shared volume; the cockpit's /graph
+      # folds this in so investigation nodes span both brakes.
+      VANTAGE_ACTION_AUDIT_LOG: /var/log/vantage/actions.jsonl
       VANTAGE_DROP_FIELDS: ${VANTAGE_DROP_FIELDS:-}
       VANTAGE_KIBANA_URL: ${VANTAGE_KIBANA_URL:-http://localhost:5601}
       VANTAGE_KIBANA_INDEX: ${VANTAGE_KIBANA_INDEX:-}

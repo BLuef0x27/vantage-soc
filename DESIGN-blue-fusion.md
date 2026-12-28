@@ -323,7 +323,9 @@ makes an auto-approve entry safe to trust.
 ## 7. The receipts cockpit
 
 A thin, **read-only** UI over the broker's HTTP API and the graph store — the face ARTEX
-has and Vantage lacks. Panels map 1:1 onto ARTEX's:
+has. **Shipped in BF3** as `cockpit/`: three static files (no build step, no CDN,
+offline-first) the broker serves at `/cockpit/`, same-origin with the read endpoints.
+Panels map onto ARTEX's:
 
 | ARTEX panel | Vantage cockpit panel | Backed by |
 |---|---|---|
@@ -349,7 +351,7 @@ truth.
 | BF0 | This addendum + the ARTEX mirror & threat-model deltas | **done** |
 | BF1 | **Graph spike** — `graph.py` replays the query-broker audit, **the action-broker audit**, and memory into the two graphs with anchors; `GET /graph*` endpoints; tests over the CloudTrail flow + the proposal→approve→execute trail | **done** |
 | BF2 | Findings first-class: trustworthy `evidence_audit_ids` (reconciled against gathered evidence), persisted (`findings.jsonl`, `POST /findings`), replayed into the graph with ATT&CK + severity + `supported-by` receipts | **done** |
-| BF3 | Read-only cockpit over `/graph` and findings | next |
+| BF3 | Read-only cockpit (`cockpit/`): static, dependency-free UI served by the broker at `/cockpit/`; missions list, per-mission findings+receipts+ATT&CK, investigation/response flow, assets view | **done** |
 | BF4 | **Approver authN** + governance tiers (the `action_broker/` itself is already shipped) — the operations capstone | the real open item |
 | BF5 | Fleet coordination: planner deploys `run_triage`/`run_hunt`/`submit_proposals` across mission kinds | after BF4 |
 
