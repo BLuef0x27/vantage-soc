@@ -29,11 +29,18 @@ def _hunt(findings=None):
     return {"case_id": "M1", "mode": "hunt", "verdict": None, "findings": findings or []}
 
 
+def _deception(findings=None, actions=None):
+    return {"case_id": "M1", "mode": "deception", "findings": findings or [],
+            "verdict": {"disposition": "true_positive", "confidence": 0.99, "rationale": "r",
+                        "proposed_actions": actions or [], "findings": findings or []}}
+
+
 class Fakes:
-    def __init__(self, triage=None, hunt=None):
+    def __init__(self, triage=None, hunt=None, deception=None):
         self.opened, self.recorded, self.submitted = [], [], []
-        self.last_hypothesis = None
+        self.last_hypothesis = self.last_canary = None
         self._triage, self._hunt = triage or _triage(), hunt or _hunt()
+        self._deception = deception or _deception()
 
     def open_case(self, *, case_id, entities, window, indices):
         self.opened.append((case_id, entities, window, indices))
@@ -45,6 +52,10 @@ class Fakes:
     def hunt(self, *, case_id, hypothesis, scope_entities, window):
         self.last_hypothesis = hypothesis
         return self._hunt
+
+    def deception(self, *, case_id, canary):
+        self.last_canary = canary
+        return self._deception
 
     def record(self, *, case_id, result):
         self.recorded.append(result)
@@ -58,7 +69,7 @@ class Fakes:
 def _orch(f, follow_on=True):
     return Orchestrator(open_case_fn=f.open_case, triage_fn=f.triage, hunt_fn=f.hunt,
                         record_findings_fn=f.record, submit_proposals_fn=f.submit,
-                        follow_on=follow_on)
+                        deception_fn=f.deception, follow_on=follow_on)
 
 
 def _mission(**kw):
@@ -143,11 +154,35 @@ def test_follow_on_can_be_disabled():
     assert not any(s["role"] == "threat-hunter" for s in out["steps"])
 
 
+# ---- deception missions (BF6) -----------------------------------------------
+
+def test_deception_mission_dispatches_the_operator_and_can_respond():
+    f = Fakes(deception=_deception(
+        findings=[{"summary": "canary hit", "severity": "critical", "evidence_audit_ids": ["a1"]}],
+        actions=[{"action": "block_ip", "target": {"type": "ip", "value": "203.0.113.42"}, "reason": "r"}]))
+    canary = {"canary_type": "honeypot", "actor": {"type": "ip", "value": "203.0.113.42"}, "window": WINDOW}
+    out = _orch(f).run(_mission(kind="deception", alert=None, canary=canary,
+                                governance_tier="propose-response"))
+    assert _roles(out)[:2] == ["orchestrator", "deception-operator"]
+    assert out["findings_recorded"] == 1
+    assert out["proposals"] == {"proposals": [{"id": "P1"}]}  # tier allows -> submitted
+    assert f.last_canary["canary_type"] == "honeypot"
+
+
+def test_deception_mission_read_only_withholds_response():
+    f = Fakes(deception=_deception(findings=[{"summary": "canary hit", "evidence_audit_ids": ["a1"]}]))
+    canary = {"canary_type": "aws_decoy_cred", "actor": {"type": "user", "value": "decoy"}, "window": WINDOW}
+    out = _orch(f).run(_mission(kind="deception", alert=None, canary=canary, governance_tier="read-only"))
+    assert out["proposals"] is None
+    assert any(s.get("withheld") for s in out["steps"])
+
+
 # ---- mission validation -----------------------------------------------------
 
 @pytest.mark.parametrize("kw", [
     dict(kind="respond", alert=None),           # respond needs an alert
     dict(kind="hunt", alert=None, hypothesis=""),  # hunt needs a hypothesis
+    dict(kind="deception", alert=None),         # deception needs a canary
     dict(kind="bogus"),                         # unknown kind
     dict(entities=[]),                          # must scope something
     dict(governance_tier="execute-everything"), # unknown tier

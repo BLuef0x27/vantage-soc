@@ -107,12 +107,13 @@ addendum does not reinvent them, it coordinates them:
 | **Triage** | `run_triage(case_id, alert)` | `query_evidence`, `recall_memory` | a verdict + `proposed_actions` |
 | **Threat-hunter** | `run_hunt(case_id, hypothesis, …)` | `query_evidence` across a hypothesis | findings |
 | **Responder** | `submit_proposals(...)` → `action_broker` | the verdict's `proposed_actions` | actions from the `response.py` catalog |
-| **Deception-operator** | *(new)* | canary/honeypot telemetry (detection-kit) | a finding, a response |
+| **Deception-operator** | `analyst.deception.run_deception` (BF6) | canary/honeypot telemetry (detection-kit) | a high-fidelity finding + containment |
 
 Every worker already runs **inside a case the orchestrator opened** and can never widen
 scope — the broker enforces that in code. The planner decides *which* roles to deploy
-against a mission; it never grants a role a tool outside its allow-list. The one net-new
-role is the deception-operator, fed by the detection-kit's canaries.
+against a mission; it never grants a role a tool outside its allow-list. The
+deception-operator (BF6) is fed by the detection-kit's canaries and is **deterministic** —
+a canary has no legitimate use, so interaction is compromise by design and needs no model.
 
 ### 3.3 The dispatch loop
 
@@ -372,6 +373,7 @@ truth.
 | BF4 | **Approver authN** — Ed25519 signed approvals (`authn.py`, `VANTAGE_APPROVER_KEYS`, `scripts/approver.py`): identity from a verified key, bound to one proposal+decision, submitter separation cryptographic | **done** |
 | BF4.1 | Two-person rule: irreversible actions need a quorum of distinct approvers (`VANTAGE_IRREVERSIBLE_QUORUM`, default 2); cockpit shows `N/M` progress | **done** |
 | BF5 | Fleet coordination (`fleet/`): an orchestrator opens the case and deploys role workers by mission kind; governance tier gates the responder; an escalation deploys a follow-on hunt in-scope; results write back through the governed surfaces into the graph | **done** |
+| BF6 | Deception-operator (`analyst/deception.py`): a `deception` mission kind for canary interactions — deterministic (no model), high-fidelity finding with receipts + catalog containment, tier-gated; ties in `artex-detection-kit` canaries | **done** |
 
 BF1 is intentionally first and smallest: it earns the "two graphs, one audit trail"
 headline from data Vantage *already* produces, with no new write path and no new trust
