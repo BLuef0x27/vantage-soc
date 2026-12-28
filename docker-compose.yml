@@ -70,12 +70,21 @@ services:
       VANTAGE_ACTION_WEBHOOK_URL: ${VANTAGE_ACTION_WEBHOOK_URL:-}
       VANTAGE_ACTION_WEBHOOK_SECRET: ${VANTAGE_ACTION_WEBHOOK_SECRET:-}
       VANTAGE_AUTO_APPROVE: ${VANTAGE_AUTO_APPROVE:-}  # empty: every action needs a human
+      # BF4: path to the approver public-key registry (JSON). When set, approvals
+      # must be Ed25519-signed and identity comes from the key, not an asserted
+      # string. Mount the file read-only (see the commented volume below).
+      VANTAGE_APPROVER_KEYS: ${VANTAGE_APPROVER_KEYS:-}
       VANTAGE_ACTION_AUDIT_LOG: /var/log/vantage/actions.jsonl
     volumes:
       - vantage-audit:/var/log/vantage
+      # BF4: mount the approver public-key registry read-only and point
+      # VANTAGE_APPROVER_KEYS at it to require signed approvals, e.g.:
+      # - ./approvers.json:/etc/vantage/approvers.json:ro
     ports:
-      # localhost only: approver identity is not authenticated in v1, so this API
-      # must not be reachable from the network (or put an authenticating proxy in front).
+      # Default localhost only. Without VANTAGE_APPROVER_KEYS the approver is
+      # merely asserted, so this API must not be network-reachable (or sit behind
+      # an authenticating proxy). With signed approvals configured the approver
+      # identity is cryptographically verified.
       - "127.0.0.1:8081:8081"
     depends_on:
       - broker

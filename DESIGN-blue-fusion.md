@@ -287,18 +287,30 @@ POST /proposals/{id}/rollback        human, reversible actions only -> rolled_ba
   that log too**, so an action becomes an investigation node anchored to its target
   entity and tied back to the finding that recommended it (BF1, done).
 
-### 6.2 Approver authN — **the real open gap** (BF4)
+### 6.2 Approver authN — **done (BF4): Ed25519 signed approvals**
 
-The action broker's one deliberate v1 limitation: the approver identity is **asserted in
-the request body, not authenticated** (today it is mitigated by binding the service to
-localhost / running it behind an authenticating proxy). This is *the* operations item
-left, and it is what "deploy agents for defense ops" ultimately rests on. Specified:
+The v1 gap — approver identity *asserted in the request body* — is closed. When an
+approver registry is configured (`VANTAGE_APPROVER_KEYS`, public keys as data), an
+approval must carry an **Ed25519 signature over the exact `proposal_id` + decision**
+(`action_broker/authn.py`); the broker verifies it in code and takes the approver from
+the **verified key**, never from a string the caller asserts. Properties:
 
-- execution requires an **authenticated** approver the broker verifies (token / mTLS /
-  OIDC — the contract is "not the agent, and provable"), replacing the asserted string;
-- an approval authorizes exactly one `proposal_id` (no blanket approvals — already true);
-- the approval event records *who*, *when*, and over which finding's receipts;
-- consider a **two-person rule** for irreversible actions (e.g. `isolate_host`).
+- **Chosen over OIDC/mTLS** to stay offline-first and dependency-light — no identity
+  provider, no proxy to trust — while giving a provable, bound identity. The seam is
+  pluggable: an OIDC/mTLS proxy that sets a verified approver could satisfy it later.
+- A signature authorizes **exactly one proposal and one decision**, so it cannot be
+  replayed onto another action; a proposal's single state transition blocks reuse of a
+  signature for a decision already made.
+- The submitter-≠-approver separation is now **cryptographic** (the resolved key name is
+  checked against the submitter), and every approval/denial is audited
+  (`proposal.approved` / `approval.denied_authn`).
+- With **no** registry the broker falls back to the asserted v1 behavior (localhost /
+  proxied only). `scripts/approver.py` generates keys and signs decisions.
+- **Two-person rule (BF4.1, done):** an irreversible action (e.g. `isolate_host`)
+  requires a **quorum of distinct approvers** (`VANTAGE_IRREVERSIBLE_QUORUM`, default 2)
+  before it executes — each a distinct verified identity, none the submitter. The first
+  approval is recorded and the action stays pending until the quorum is met; the cockpit
+  shows the `N/M approvals` progress.
 
 This closes the loop: a fleet can be *deployed* against a `respond` mission and will do
 real defensive work, but no irreversible action happens without a verified human
@@ -352,8 +364,9 @@ truth.
 | BF1 | **Graph spike** — `graph.py` replays the query-broker audit, **the action-broker audit**, and memory into the two graphs with anchors; `GET /graph*` endpoints; tests over the CloudTrail flow + the proposal→approve→execute trail | **done** |
 | BF2 | Findings first-class: trustworthy `evidence_audit_ids` (reconciled against gathered evidence), persisted (`findings.jsonl`, `POST /findings`), replayed into the graph with ATT&CK + severity + `supported-by` receipts | **done** |
 | BF3 | Read-only cockpit (`cockpit/`): static, dependency-free UI served by the broker at `/cockpit/`; missions list, per-mission findings+receipts+ATT&CK, investigation/response flow, assets view | **done** |
-| BF4 | **Approver authN** + governance tiers (the `action_broker/` itself is already shipped) — the operations capstone | the real open item |
-| BF5 | Fleet coordination: planner deploys `run_triage`/`run_hunt`/`submit_proposals` across mission kinds | after BF4 |
+| BF4 | **Approver authN** — Ed25519 signed approvals (`authn.py`, `VANTAGE_APPROVER_KEYS`, `scripts/approver.py`): identity from a verified key, bound to one proposal+decision, submitter separation cryptographic | **done** |
+| BF4.1 | Two-person rule: irreversible actions need a quorum of distinct approvers (`VANTAGE_IRREVERSIBLE_QUORUM`, default 2); cockpit shows `N/M` progress | **done** |
+| BF5 | Fleet coordination: planner deploys `run_triage`/`run_hunt`/`submit_proposals` across mission kinds | next |
 
 BF1 is intentionally first and smallest: it earns the "two graphs, one audit trail"
 headline from data Vantage *already* produces, with no new write path and no new trust
@@ -368,7 +381,7 @@ The base design's threat model (§5) stands. Operations add actuators, so it gai
 | Threat | Control |
 |---|---|
 | Agent proposes a harmful/irreversible action (coerced by injected log content) | Deny-by-default action broker; allow-list per tier checked in code; **human approval required to execute** |
-| Approval forged or replayed | Approver identity verified by the broker; one approval authorizes exactly one `action_id`; approval events are audited |
+| Approval forged or replayed | Approver identity is a **verified Ed25519 signature** (BF4), not an asserted string; the signature binds one `proposal_id` + decision and a proposal transitions once, so it cannot be replayed; approvals and auth denials are audited |
 | Graph becomes a second, divergent source of truth | Graph is *derived* from the audit log (replay); live writes carry the same `audit_id`; replay and live must agree |
 | Fleet amplifies blast radius (many agents, more actions) | Per-mission budget (turns/queries/wall-clock); governance tier caps capability; scope is one `CaseScope` shared by all workers |
 | Cross-team knowledge leakage into a blue agent | Defensive missions read only evidence lake + institutional memory; no attacker-intent store (from `purple-swarm-lab`) |
