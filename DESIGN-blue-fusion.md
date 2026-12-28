@@ -116,6 +116,11 @@ role is the deception-operator, fed by the detection-kit's canaries.
 
 ### 3.3 The dispatch loop
 
+**Implemented in `fleet/` (BF5):** `fleet.orchestrator.Orchestrator.run(mission)` opens the
+case, deploys the role workers by mission kind, persists findings, gates the responder on
+the governance tier, and deploys a follow-on hunt on escalation — all through the same
+governed surfaces, so the run lands in the dual graph and the cockpit with no special path.
+
 ```mermaid
 sequenceDiagram
     participant O as Orchestrator / planner
@@ -366,7 +371,7 @@ truth.
 | BF3 | Read-only cockpit (`cockpit/`): static, dependency-free UI served by the broker at `/cockpit/`; missions list, per-mission findings+receipts+ATT&CK, investigation/response flow, assets view | **done** |
 | BF4 | **Approver authN** — Ed25519 signed approvals (`authn.py`, `VANTAGE_APPROVER_KEYS`, `scripts/approver.py`): identity from a verified key, bound to one proposal+decision, submitter separation cryptographic | **done** |
 | BF4.1 | Two-person rule: irreversible actions need a quorum of distinct approvers (`VANTAGE_IRREVERSIBLE_QUORUM`, default 2); cockpit shows `N/M` progress | **done** |
-| BF5 | Fleet coordination: planner deploys `run_triage`/`run_hunt`/`submit_proposals` across mission kinds | next |
+| BF5 | Fleet coordination (`fleet/`): an orchestrator opens the case and deploys role workers by mission kind; governance tier gates the responder; an escalation deploys a follow-on hunt in-scope; results write back through the governed surfaces into the graph | **done** |
 
 BF1 is intentionally first and smallest: it earns the "two graphs, one audit trail"
 headline from data Vantage *already* produces, with no new write path and no new trust

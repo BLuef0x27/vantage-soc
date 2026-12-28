@@ -58,6 +58,22 @@ jobs:
           docker run --rm -e VANTAGE_EXECUTOR=dryrun vantage-action-broker \
             python -c "import action_broker.main as m; print('image ok, executor:', m.STATE.executor.name)"
 
+  fleet-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # broker/requirements.txt backs the integration test (it drives the real
+      # query broker in mock mode); the unit tests inject fakes and need nothing.
+      - run: pip install -r broker/requirements.txt -r analyst/requirements.txt
+      - name: Fleet orchestrator tests (offline fakes + real-broker integration)
+        working-directory: fleet
+        env:
+          VANTAGE_MOCK: "1"
+        run: pytest -q
+
   evals:
     runs-on: ubuntu-latest
     steps:
