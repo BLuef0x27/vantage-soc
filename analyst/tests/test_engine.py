@@ -11,6 +11,7 @@ from analyst.llm import Decision, ScriptedLLM
 from analyst.schema import (
     Alert,
     Entity,
+    Finding,
     PivotRequest,
     ProposedAction,
     TimeWindow,
@@ -120,6 +121,34 @@ def test_denied_pivot_is_reported_not_retried():
     assert tools.pivots_used == 1
     assert any(s.kind == "denied" and s.detail["error"] == "out_of_scope" for s in result.trace)
     assert result.verdict.disposition == "benign"
+
+
+def test_findings_are_anchored_to_real_evidence_not_model_claims():
+    # The model is not the authority on what evidence exists: a fabricated
+    # audit_id is dropped, and a finding citing nothing is anchored to the
+    # evidence actually gathered (the query_fn returns audit_id "a1").
+    llm = ScriptedLLM(
+        [
+            Decision(kind="pivot",
+                     pivot=PivotRequest("aws_cloudtrail", Entity("user", "svc-deploy"), WINDOW)),
+            Decision(kind="verdict", verdict=Verdict(
+                "true_positive", 0.9, "key abuse",
+                findings=[
+                    Finding(summary="cites a real + a ghost ref", mitre=["T1098.001"],
+                            entities=[Entity("user", "svc-deploy")],
+                            evidence_audit_ids=["a1", "ghost-999"]),
+                    Finding(summary="cites nothing", evidence_audit_ids=[]),
+                ],
+            )),
+        ]
+    )
+    tools = AnalystTools("case-f", query_fn=_hits_fn(), recall_fn=_no_memory, max_pivots=8)
+    result = AnalystEngine(llm, tools).triage(_alert())
+
+    f_real, f_empty = result.findings
+    assert f_real.evidence_audit_ids == ["a1"]       # ghost dropped
+    assert f_empty.evidence_audit_ids == ["a1"]       # fell back to gathered
+    assert any(s.detail.get("dropped_fabricated_evidence_refs") for s in result.trace)
 
 
 def test_hunt_returns_findings_not_a_verdict():

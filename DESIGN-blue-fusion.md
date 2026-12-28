@@ -191,6 +191,7 @@ action node   = { id: "action:<proposal_id>", kind: "action",
 case    —ran-pivot→       pivot
 pivot   —produced→        evidence
 case    —concluded→       finding
+finding —supported-by→    evidence    # BF2 receipts: the finding's evidence_audit_ids
 case    —proposed-action→ action
 finding —recommends→      action
 ```
@@ -216,9 +217,9 @@ duplicating sensitive evidence into the graph.
 The graph is buildable two ways, and they must agree:
 
 1. **Replay** (tamper-evident reconstruction): fold the query-broker `audit.jsonl`, the
-   action-broker `actions.jsonl`, and `memory.jsonl` into the model after the fact.
-   Proves the graph *falls out of records already kept*. This is the BF1 spike
-   (`broker/app/graph.py`), done.
+   action-broker `actions.jsonl`, `memory.jsonl`, and the first-class `findings.jsonl`
+   into the model after the fact. Proves the graph *falls out of records already kept*.
+   This is the BF1 spike (`broker/app/graph.py`), extended in BF2, done.
 2. **Live** (future): the broker emits nodes/edges as events happen, so the cockpit
    updates in real time.
 
@@ -229,10 +230,15 @@ existing CloudTrail fixture and tests.
 
 ## 5. Findings as first-class objects
 
-Today the analyst returns a structured verdict (disposition, confidence, rationale) with
-a list of allow-listed `proposed_actions` — richer than a bare note, but not yet a
-first-class, graph-anchored finding. The gap to close is **ATT&CK tagging**,
-**`evidence_refs`**, and the **graph anchors** that make it falsifiable:
+The analyst returns a structured verdict (disposition, confidence, rationale) with
+allow-listed `proposed_actions` and a list of ATT&CK-tagged `Finding`s. **BF2** made those
+findings first-class: the engine reconciles each finding's `evidence_audit_ids` against
+the evidence *actually gathered* (a fabricated citation is dropped; a finding that cites
+nothing is anchored to the whole evidence set — the model is never the authority on what
+evidence exists), the broker persists them append-only (`findings.jsonl`, `POST
+/findings`), and the graph replays them — enriching the case's finding node with technique
++ severity and linking it `supported-by` to the exact evidence nodes that prove it. The
+shape:
 
 ```
 finding {
@@ -342,8 +348,8 @@ truth.
 |---|---|---|
 | BF0 | This addendum + the ARTEX mirror & threat-model deltas | **done** |
 | BF1 | **Graph spike** — `graph.py` replays the query-broker audit, **the action-broker audit**, and memory into the two graphs with anchors; `GET /graph*` endpoints; tests over the CloudTrail flow + the proposal→approve→execute trail | **done** |
-| BF2 | Findings as first-class objects + ATT&CK tagging from the detection-kit (the analyst already emits verdict + `proposed_actions`) | next |
-| BF3 | Read-only cockpit over `/graph` and findings | after BF2 |
+| BF2 | Findings first-class: trustworthy `evidence_audit_ids` (reconciled against gathered evidence), persisted (`findings.jsonl`, `POST /findings`), replayed into the graph with ATT&CK + severity + `supported-by` receipts | **done** |
+| BF3 | Read-only cockpit over `/graph` and findings | next |
 | BF4 | **Approver authN** + governance tiers (the `action_broker/` itself is already shipped) — the operations capstone | the real open item |
 | BF5 | Fleet coordination: planner deploys `run_triage`/`run_hunt`/`submit_proposals` across mission kinds | after BF4 |
 

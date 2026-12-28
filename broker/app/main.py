@@ -18,7 +18,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from . import audit, graph, memory
+from . import audit, findings, graph, memory
 from .ecs import EcsMap, MappingError
 from .es_client import EvidenceStore
 from .kibana import discover_link
@@ -216,6 +216,48 @@ def get_memory(entity_type: str, entity_value: str) -> dict[str, object]:
     return {"entries": memory.recall(entity_type=entity_type, entity_value=entity_value)}
 
 
+class FindingModel(BaseModel):
+    summary: str = ""
+    severity: str = "info"
+    mitre: list[str] = Field(default_factory=list)
+    entities: list[EntityModel] = Field(default_factory=list)
+    evidence_audit_ids: list[str] = Field(default_factory=list)
+
+
+class FindingsRequest(BaseModel):
+    case_id: str
+    findings: list[FindingModel]
+
+
+@app.post("/findings")
+def record_findings(req: FindingsRequest) -> dict[str, object]:
+    """Persist an analyst run's findings (orchestrator/analyst action, not an
+    agent tool). Append-only; the dual graph replays these for ATT&CK and the
+    evidence anchors. The case must be known so a finding cannot be filed
+    against a scope the broker never opened."""
+    if req.case_id not in CASES:
+        raise HTTPException(status_code=404, detail=f"unknown case {req.case_id}")
+    payload = [
+        {
+            "summary": f.summary,
+            "severity": f.severity,
+            "mitre": f.mitre,
+            "entities": [{"type": e.type, "value": e.value} for e in f.entities],
+            "evidence_audit_ids": f.evidence_audit_ids,
+        }
+        for f in req.findings
+    ]
+    written = findings.record_findings(case_id=req.case_id, findings=payload)
+    audit.record("findings.record", case_id=req.case_id, count=written)
+    return {"recorded": written}
+
+
+@app.get("/cases/{case_id}/findings")
+def get_case_findings(case_id: str) -> dict[str, object]:
+    """Recall the findings filed for a case (UI / cockpit read)."""
+    return {"findings": findings.recall(case_id=case_id)}
+
+
 @app.get("/cases/{case_id}/kibana_link")
 def kibana_link(case_id: str, data_type: str, entity_type: str, entity_value: str) -> dict[str, str]:
     """A Kibana Discover deep link scoped to an in-scope entity and the case window."""
@@ -263,7 +305,9 @@ def kibana_link(case_id: str, data_type: str, entity_type: str, entity_value: st
 def _build_graphs() -> graph.VantageGraphs:
     # the action broker keeps its own log; fold it in when its path is configured
     action_log = os.getenv("VANTAGE_ACTION_AUDIT_LOG")
-    return graph.from_logs(audit._AUDIT_PATH, memory._MEM_PATH, action_log)
+    return graph.from_logs(
+        audit._AUDIT_PATH, memory._MEM_PATH, action_log, findings._FINDINGS_PATH
+    )
 
 
 @app.get("/graph")
