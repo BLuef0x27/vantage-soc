@@ -138,3 +138,21 @@ jobs:
       - run: pip install -r broker/requirements.txt
       - name: End-to-end demo (mock mode, self-verifying)
         run: ./scripts/demo.sh
+
+  openapi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install openapi-spec-validator pyyaml
+      - name: Validate the broker OpenAPI 3.1 specs
+        run: |
+          python - <<'PY'
+          import yaml
+          from openapi_spec_validator import validate
+          for f in ("docs/openapi-query-broker.yaml", "docs/openapi-action-broker.yaml"):
+              validate(yaml.safe_load(open(f)))
+              print("valid:", f)
+          PY

@@ -1,0 +1,241 @@
+openapi: 3.1.0
+info:
+  title: Vantage query broker
+  version: "0.1"
+  description: >
+    The evidence/trust-boundary plane of Vantage. The AI analyst never queries
+    Elasticsearch directly: every pivot goes through this broker, which enforces the
+    case's scope in code, redacts secrets, translates hits to ECS, and audits each call
+    before any evidence reaches the model. Read-only with respect to the evidence lake.
+servers:
+  - url: http://localhost:8000
+    description: Local broker (mock or live SOF-ELK behind it)
+tags:
+  - name: health
+  - name: cases
+  - name: evidence
+  - name: findings
+  - name: graph
+paths:
+  /healthz:
+    get:
+      tags: [health]
+      summary: Liveness
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, properties: { status: { type: string } } }
+  /cases:
+    post:
+      tags: [cases]
+      summary: Open a case and register its scope (entities, time window, indices)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateCaseRequest" }
+      responses:
+        "200":
+          description: Case created
+          content:
+            application/json:
+              schema: { type: object, properties: { case_id: { type: string } } }
+  /cases/{case_id}:
+    get:
+      tags: [cases]
+      summary: Fetch a case's registered scope
+      parameters:
+        - { name: case_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The case scope
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "404": { description: Unknown case }
+  /query_evidence:
+    post:
+      tags: [evidence]
+      summary: Scoped, redacted, audited evidence query (the trust boundary)
+      description: >
+        Returns only hits within the case scope, with secret fields redacted and the
+        call recorded in the append-only audit. An out-of-scope entity or index is
+        refused, so a prompt-injected model cannot widen its own view.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/QueryRequest" }
+      responses:
+        "200":
+          description: ECS-translated hits
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  audit_id: { type: string }
+                  count: { type: integer }
+                  hits: { type: array, items: { type: object, additionalProperties: true } }
+        "403": { description: Query falls outside the case scope }
+        "404": { description: Unknown case }
+  /verdict:
+    post:
+      tags: [cases]
+      summary: Record the analyst's disposition (feeds institutional memory)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VerdictRequest" }
+      responses:
+        "200":
+          description: Recorded
+          content:
+            application/json:
+              schema: { type: object, properties: { recorded: { type: integer } } }
+  /memory:
+    get:
+      tags: [cases]
+      summary: Recall prior institutional memory for an entity
+      parameters:
+        - { name: entity_type, in: query, required: true, schema: { type: string } }
+        - { name: entity_value, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Memory entries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  entries: { type: array, items: { type: object, additionalProperties: true } }
+  /findings:
+    post:
+      tags: [findings]
+      summary: Record structured findings for a case
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FindingsRequest" }
+      responses:
+        "200":
+          description: Recorded
+          content:
+            application/json:
+              schema: { type: object, properties: { recorded: { type: integer } } }
+  /cases/{case_id}/findings:
+    get:
+      tags: [findings]
+      summary: List a case's findings
+      parameters:
+        - { name: case_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Findings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  findings: { type: array, items: { $ref: "#/components/schemas/Finding" } }
+  /cases/{case_id}/kibana_link:
+    get:
+      tags: [evidence]
+      summary: Build a Kibana deep link for an entity, scoped to the case
+      parameters:
+        - { name: case_id, in: path, required: true, schema: { type: string } }
+        - { name: data_type, in: query, required: true, schema: { type: string } }
+        - { name: entity_type, in: query, required: true, schema: { type: string } }
+        - { name: entity_value, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Deep link
+          content:
+            application/json:
+              schema: { type: object, properties: { url: { type: string, format: uri } } }
+  /graph:
+    get:
+      tags: [graph]
+      summary: The dual-graph view built from the logs
+      parameters:
+        - { name: view, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: Graph
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /cases/{case_id}/graph:
+    get:
+      tags: [graph]
+      summary: The subgraph in a case's scope
+      parameters:
+        - { name: case_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Case subgraph
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  case_id: { type: string }
+                  nodes: { type: array, items: { type: object, additionalProperties: true } }
+                  edges: { type: array, items: { type: object, additionalProperties: true } }
+components:
+  schemas:
+    Entity:
+      type: object
+      required: [type, value]
+      properties:
+        type: { type: string, enum: [ip, user, account, domain] }
+        value: { type: string }
+    Window:
+      type: object
+      required: [start, end]
+      properties:
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+    CreateCaseRequest:
+      type: object
+      required: [case_id, entities, window, indices]
+      properties:
+        case_id: { type: string }
+        entities: { type: array, items: { $ref: "#/components/schemas/Entity" } }
+        window: { $ref: "#/components/schemas/Window" }
+        indices: { type: array, items: { type: string } }
+    QueryRequest:
+      type: object
+      required: [case_id, data_type, entity, window]
+      properties:
+        case_id: { type: string }
+        data_type: { type: string }
+        entity: { $ref: "#/components/schemas/Entity" }
+        window: { $ref: "#/components/schemas/Window" }
+        size: { type: integer, default: 50 }
+    VerdictRequest:
+      type: object
+      required: [case_id, disposition]
+      properties:
+        case_id: { type: string }
+        disposition: { type: string, enum: [true_positive, false_positive, benign, escalate] }
+        note: { type: string, default: "" }
+        analyst: { type: string, default: "" }
+    Finding:
+      type: object
+      properties:
+        summary: { type: string }
+        severity: { type: string, default: info }
+        mitre: { type: array, items: { type: string } }
+        entities: { type: array, items: { $ref: "#/components/schemas/Entity" } }
+        evidence_audit_ids: { type: array, items: { type: string } }
+    FindingsRequest:
+      type: object
+      required: [case_id, findings]
+      properties:
+        case_id: { type: string }
+        findings: { type: array, items: { $ref: "#/components/schemas/Finding" } }

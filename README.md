@@ -74,6 +74,40 @@ flowchart TB
 Full detail, including the agent investigation loop and threat model, is in
 [DESIGN.md](DESIGN.md).
 
+## HTTP API
+
+Vantage is two governed FastAPI services, each with a full OpenAPI 3.1 contract
+(CI-validated):
+
+- **Query broker** (the trust boundary): [`docs/openapi-query-broker.yaml`](docs/openapi-query-broker.yaml)
+  Scoped, redacted, audited evidence access; cases, verdicts, findings, the dual graph.
+- **Action broker** (deny-by-default actuation): [`docs/openapi-action-broker.yaml`](docs/openapi-action-broker.yaml)
+  Propose, signed human approval (Ed25519), quorum for irreversible actions, rollback.
+
+The governed request flow, end to end:
+
+```mermaid
+sequenceDiagram
+    participant AN as AiSOC analyst
+    participant QB as Query broker
+    participant ES as SOF-ELK (Elasticsearch)
+    participant AB as Action broker
+    participant HU as Human approver
+
+    AN->>QB: POST /query_evidence (case-scoped)
+    QB->>QB: enforce scope, redact, audit
+    QB->>ES: scoped query
+    ES-->>QB: hits
+    QB-->>AN: ECS hits + audit_id
+    AN->>QB: POST /verdict and /findings
+    AN->>AB: POST /proposals (propose only, never executes)
+    AB->>AB: deny-by-default policy check, flag out-of-scope
+    HU->>AB: POST /proposals/{id}/approve (Ed25519 signed)
+    Note over AB,HU: irreversible actions require a quorum (two-person rule)
+    AB->>AB: execute via configured actuator (dryrun by default)
+    AB-->>HU: executed (or rolled back via /rollback)
+```
+
 ## Repository map
 
 | Path | What it is |
