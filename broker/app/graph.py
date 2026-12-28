@@ -216,7 +216,7 @@ class VantageGraphs:
             status = _ACTION_STATUS.get(rec.get("event", ""))
             if status:
                 attrs["status"] = status
-            for k in ("action", "approver", "out_of_scope", "reason"):
+            for k in ("action", "approver", "out_of_scope", "reason", "quorum", "approvals"):
                 if rec.get(k) is not None:
                     attrs[k] = rec[k]
             self._add_node(

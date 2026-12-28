@@ -306,8 +306,11 @@ the **verified key**, never from a string the caller asserts. Properties:
   (`proposal.approved` / `approval.denied_authn`).
 - With **no** registry the broker falls back to the asserted v1 behavior (localhost /
   proxied only). `scripts/approver.py` generates keys and signs decisions.
-- **Follow-on:** an N-of-M **two-person rule** for irreversible actions (e.g.
-  `isolate_host`) drops straight onto this — require two distinct valid signatures.
+- **Two-person rule (BF4.1, done):** an irreversible action (e.g. `isolate_host`)
+  requires a **quorum of distinct approvers** (`VANTAGE_IRREVERSIBLE_QUORUM`, default 2)
+  before it executes — each a distinct verified identity, none the submitter. The first
+  approval is recorded and the action stays pending until the quorum is met; the cockpit
+  shows the `N/M approvals` progress.
 
 This closes the loop: a fleet can be *deployed* against a `respond` mission and will do
 real defensive work, but no irreversible action happens without a verified human
@@ -362,8 +365,8 @@ truth.
 | BF2 | Findings first-class: trustworthy `evidence_audit_ids` (reconciled against gathered evidence), persisted (`findings.jsonl`, `POST /findings`), replayed into the graph with ATT&CK + severity + `supported-by` receipts | **done** |
 | BF3 | Read-only cockpit (`cockpit/`): static, dependency-free UI served by the broker at `/cockpit/`; missions list, per-mission findings+receipts+ATT&CK, investigation/response flow, assets view | **done** |
 | BF4 | **Approver authN** — Ed25519 signed approvals (`authn.py`, `VANTAGE_APPROVER_KEYS`, `scripts/approver.py`): identity from a verified key, bound to one proposal+decision, submitter separation cryptographic | **done** |
+| BF4.1 | Two-person rule: irreversible actions need a quorum of distinct approvers (`VANTAGE_IRREVERSIBLE_QUORUM`, default 2); cockpit shows `N/M` progress | **done** |
 | BF5 | Fleet coordination: planner deploys `run_triage`/`run_hunt`/`submit_proposals` across mission kinds | next |
-| BF4.1 | Two-person rule (N-of-M signatures) for irreversible actions | follow-on |
 
 BF1 is intentionally first and smallest: it earns the "two graphs, one audit trail"
 headline from data Vantage *already* produces, with no new write path and no new trust

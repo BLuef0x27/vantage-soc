@@ -49,6 +49,9 @@ class _State:
     ttl_s: float = float(os.getenv("VANTAGE_PROPOSAL_TTL_S", "86400"))
     auto_approve: frozenset[str] = field(default_factory=policy.auto_approve_actions)
     approvers: authn.ApproverRegistry = field(default_factory=authn.ApproverRegistry.from_env)
+    # BF4.1 two-person rule: how many DISTINCT approvers an irreversible action
+    # (e.g. isolate_host) needs before it executes. Reversible actions need 1.
+    irreversible_quorum: int = field(default_factory=lambda: max(1, int(os.getenv("VANTAGE_IRREVERSIBLE_QUORUM", "2"))))
     proposals: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
@@ -93,6 +96,12 @@ class DecisionRequest(BaseModel):
 
 def _now() -> float:
     return time.time()
+
+
+def _required_quorum(reversible: bool) -> int:
+    """Distinct approvers needed to execute: 1 for reversible actions, the
+    configured two-person quorum for irreversible ones (BF4.1)."""
+    return 1 if reversible else STATE.irreversible_quorum
 
 
 def _scope(case_id: str) -> frozenset[tuple[str, str]]:
@@ -192,6 +201,7 @@ def submit(req: SubmitRequest) -> dict[str, Any]:
             "submitted_at": now, "expires_at": now + STATE.ttl_s,
             "decided_by": None, "decided_at": None, "decision_note": "",
             "acknowledged_out_of_scope": False, "result": None, "error": None,
+            "quorum": _required_quorum(spec["reversible"]), "approvals": [],
         }
         STATE.proposals[pid] = p
         audit.record("proposal.submitted", proposal_id=pid, case_id=req.case_id,
@@ -239,11 +249,32 @@ def approve(pid: str, req: DecisionRequest) -> dict[str, Any]:
     except policy.PolicyError as exc:
         _deny(pid, exc, "approval.denied")
 
-    p.update(decided_by=approver.strip(), decided_at=_now(), decision_note=req.note,
+    # BF4.1 two-person rule: distinct approvers only, and an irreversible action
+    # executes only once its quorum of distinct approvers is reached.
+    name = approver.strip()
+    if any(a["approver"] == name for a in p["approvals"]):
+        _deny(pid, policy.PolicyError("this approver has already approved this proposal"),
+              "approval.denied")
+    p["approvals"].append({
+        "approver": name, "note": req.note, "at": _now(),
+        "acknowledged_out_of_scope": bool(p["out_of_scope"] and req.acknowledge_out_of_scope),
+    })
+    count = len(p["approvals"])
+    met = count >= p["quorum"]
+    p.update(decided_by=name, decided_at=_now(), decision_note=req.note,
              acknowledged_out_of_scope=bool(p["out_of_scope"] and req.acknowledge_out_of_scope))
+
+    if not met:
+        # record progress WITHOUT marking the action approved (the graph keeps it
+        # pending), and wait for the next distinct approver.
+        audit.record("proposal.approval_recorded", proposal_id=pid, case_id=p["case_id"],
+                     approver=name, approvals=count, quorum=p["quorum"], out_of_scope=p["out_of_scope"])
+        return _public(p)
+
     audit.record("proposal.approved", proposal_id=pid, case_id=p["case_id"],
-                 approver=p["decided_by"], out_of_scope=p["out_of_scope"], note=req.note)
-    _execute(p, p["decided_by"])
+                 approver=name, approvals=count, quorum=p["quorum"],
+                 out_of_scope=p["out_of_scope"], note=req.note)
+    _execute(p, name)
     return _public(p)
 
 

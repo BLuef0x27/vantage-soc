@@ -118,8 +118,12 @@ function renderFlow(nodes, edges) {
       const tv = tgt ? by(tgt.dst)?.attrs?.value : "";
       const st = esc(a.attrs?.status || "pending");
       const appr = a.attrs?.approver ? ` · ${esc(a.attrs.approver)}` : "";
+      // two-person rule (BF4.1): show approvals / quorum when a quorum > 1 applies
+      const q = Number(a.attrs?.quorum || 1);
+      const n = Number(a.attrs?.approvals || 0);
+      const quorum = q > 1 ? ` <span class="ref">${n}/${q} approvals</span>` : "";
       return `<div class="step"><span class="k">action</span>
-        <span>${esc(a.attrs?.action || a.label)}${tv ? " → " + esc(tv) : ""}${appr}</span>
+        <span>${esc(a.attrs?.action || a.label)}${tv ? " → " + esc(tv) : ""}${appr}</span>${quorum}
         <span class="status ${st}">${st}</span></div>`;
     })
     .join("");

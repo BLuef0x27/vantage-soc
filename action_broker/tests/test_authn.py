@@ -105,6 +105,37 @@ def test_missing_or_replayed_signature_is_denied_and_stays_pending(keypair):
     assert c.get(f"/proposals/{pid}").json()["status"] == "pending"
 
 
+def test_two_person_rule_requires_two_distinct_signed_approvers():
+    # an irreversible action (isolate_host) needs two distinct verified approvers
+    p1_priv, p1_pub = authn.generate_keypair()
+    p2_priv, p2_pub = authn.generate_keypair()
+    reg = authn.ApproverRegistry.from_dict({
+        "k1": {"name": "soc-1", "public_key": p1_pub},
+        "k2": {"name": "soc-2", "public_key": p2_pub},
+    })
+    main.STATE = main._State(
+        scope_source=StaticScope({CASE: IN_SCOPE}),
+        executor=executors.DryRunExecutor(), ttl_s=3600,
+        auto_approve=frozenset(), approvers=reg,
+    )
+    c = TestClient(main.app)
+    r = c.post("/proposals", json={
+        "case_id": CASE, "submitted_by": "vantage-analyst",
+        "actions": [{"action": "isolate_host", "target": {"type": "ip", "value": "203.0.113.42"}, "reason": "t"}],
+    })
+    pid = r.json()["proposals"][0]["id"]
+
+    s1 = authn.sign(p1_priv, pid, authn.APPROVE)
+    b1 = c.post(f"/proposals/{pid}/approve", json={"key_id": "k1", "signature": s1}).json()
+    assert b1["status"] == "pending" and len(b1["approvals"]) == 1
+    # the same key cannot complete the quorum
+    assert c.post(f"/proposals/{pid}/approve", json={"key_id": "k1", "signature": s1}).status_code == 403
+    # a second distinct verified approver executes it
+    s2 = authn.sign(p2_priv, pid, authn.APPROVE)
+    b2 = c.post(f"/proposals/{pid}/approve", json={"key_id": "k2", "signature": s2}).json()
+    assert b2["status"] == "executed" and len(b2["approvals"]) == 2
+
+
 def test_signer_cannot_approve_its_own_submission(keypair):
     # the registered approver resolves to the same identity as the submitter
     priv, pub = keypair

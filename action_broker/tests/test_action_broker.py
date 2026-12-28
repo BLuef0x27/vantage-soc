@@ -118,6 +118,33 @@ def test_out_of_scope_needs_acknowledgment_and_a_note(client):
     assert body["status"] == "executed" and body["acknowledged_out_of_scope"] is True
 
 
+# ---- two-person rule for irreversible actions (BF4.1) -----------------------
+
+def test_reversible_action_needs_one_approver(client):
+    p = _one(client, "disable_user", "user", "svc-deploy")  # reversible
+    assert p["quorum"] == 1
+    r = client.post(f"/proposals/{p['id']}/approve", json={"approver": "soc-analyst-1"})
+    assert r.json()["status"] == "executed"  # single approval runs it
+
+
+def test_irreversible_action_needs_two_distinct_approvers(client):
+    p = _one(client, "isolate_host", "ip", "203.0.113.42")  # irreversible
+    assert p["quorum"] == 2
+    url = f"/proposals/{p['id']}/approve"
+
+    first = client.post(url, json={"approver": "soc-analyst-1"}).json()
+    assert first["status"] == "pending"          # one approval is not enough
+    assert len(first["approvals"]) == 1
+    assert first["result"] is None               # nothing executed yet
+
+    # the SAME approver cannot make up the quorum
+    assert client.post(url, json={"approver": "soc-analyst-1"}).status_code == 403
+
+    second = client.post(url, json={"approver": "soc-analyst-2"}).json()
+    assert second["status"] == "executed"        # two distinct approvers -> runs
+    assert len(second["approvals"]) == 2
+
+
 def test_scope_is_rechecked_at_approval_time(client):
     p = _one(client, "disable_user", "user", "backup-admin")
     assert p["out_of_scope"] is True
