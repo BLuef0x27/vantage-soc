@@ -374,7 +374,7 @@ truth.
 | BF4.1 | Two-person rule: irreversible actions need a quorum of distinct approvers (`VANTAGE_IRREVERSIBLE_QUORUM`, default 2); cockpit shows `N/M` progress | **done** |
 | BF5 | Fleet coordination (`fleet/`): an orchestrator opens the case and deploys role workers by mission kind; governance tier gates the responder; an escalation deploys a follow-on hunt in-scope; results write back through the governed surfaces into the graph | **done** |
 | BF6 | Deception-operator (`analyst/deception.py`): a `deception` mission kind for canary interactions — deterministic (no model), high-fidelity finding with receipts + catalog containment, tier-gated; ties in `artex-detection-kit` canaries | **done** |
-| BF7 | Fleet over MCP (read-only): a `run_mission` MCP tool so another agent can launch investigative missions — clamped to `read-only`, so it never reaches the response path | planned (§8.1) |
+| BF7 | Fleet over MCP (read-only): a `run_mission` MCP tool (`fleet/mcp_entry.py`) so another agent can launch investigative missions — clamped to `read-only`, so it never reaches the response path; CI asserts the clamp | **done** |
 | BF8 | Live SOF-ELK fleet run: the whole stack against real evidence, not fixtures — validation, no new trust surface | planned (§8.1) |
 
 BF1 is intentionally first and smallest: it earns the "two graphs, one audit trail"
@@ -394,10 +394,12 @@ tools** (CI asserts nothing matching approve / execute / rollback / action / pro
 `run_mission` over MCP is **clamped to `governance_tier: read-only`** — it may open a case
 and deploy the triage / hunt / deception workers and write findings, but the responder is
 always withheld; a mission that asks for `propose-response` is downgraded and the downgrade
-is recorded in the result. Response stays a human-initiated, non-MCP path. CI gains an
-assertion that `run_mission` can never cause a proposal to be submitted. *Shape:* a thin
-wrapper in `mcp_server/` over the orchestrator with the tier clamp; no change to the
-orchestrator, the broker, or the action broker.
+is recorded in the result. Response stays a human-initiated, non-MCP path. **Done (BF7):** the clamp lives in
+`fleet/mcp_entry.run_mission` (overrides the tier to `read-only`, records the downgrade in
+the result's `mcp_governance`, and asserts no proposals are relayed); `mcp_server/` exposes
+it as the `run_mission` tool; CI asserts both that the MCP surface still has no action
+tools and that a `propose-response` request is clamped with no proposals produced. No change
+to the orchestrator, the broker, or the action broker.
 
 **BF8 — Live SOF-ELK fleet run.** Prove the whole stack on real evidence instead of
 fixtures. Bring up the stock SOF-ELK VM (runbook: `docs/m1-sof-elk-attach.md`), point the

@@ -118,6 +118,29 @@ def hunt(case_id: str, hypothesis: str, scope_entities: list[dict], window: dict
     )
 
 
+@mcp.tool()
+def run_mission(mission: dict):
+    """Launch a whole investigative mission: the fleet opens a scoped case and
+    deploys the right worker roles for the mission kind (triage / hunt /
+    deception), writes findings, and returns the result.
+
+    Read-only by design: a mission launched here is clamped to the `read-only`
+    governance tier, so it never reaches the response path — no action is ever
+    proposed or executed over MCP. A `propose-response` request is downgraded and
+    the downgrade is recorded in the result's `mcp_governance`. Response stays a
+    human-initiated path outside MCP.
+
+    Args:
+        mission: a mission dict — {"id", "kind": "triage|hunt|deception", "goal",
+            "entities": [{"type","value"}], "window": {"start","end"}, "indices",
+            and the per-kind payload: "alert" (triage), "hypothesis" (hunt), or
+            "canary" (deception)}. Any "governance_tier" is overridden to read-only.
+    """
+    from fleet.mcp_entry import run_mission as _run_mission
+
+    return _run_mission(mission)
+
+
 def main() -> None:
     mcp.run()
 

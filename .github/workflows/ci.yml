@@ -95,7 +95,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r mcp_server/requirements.txt
+      # analyst/ (and transitively fleet/) back run_mission; install the broker +
+      # analyst requirements so the server imports with the fleet entry wired.
+      - run: pip install -r mcp_server/requirements.txt -r broker/requirements.txt -r analyst/requirements.txt
       - name: Import MCP server and assert tools are registered
         run: |
           python - <<'PY'
@@ -103,12 +105,27 @@ jobs:
           import mcp_server.server as s
           assert s.mcp is not None
           names = {t.name for t in asyncio.run(s.mcp.list_tools())}
-          expected = {"query_evidence", "recall_memory", "triage", "hunt"}
+          expected = {"query_evidence", "recall_memory", "triage", "hunt", "run_mission"}
           assert expected <= names, f"missing MCP tools: {expected - names}"
           # the agent must have no route to actions: nothing that approves or executes
           risky = {n for n in names if any(w in n for w in ("approve", "execute", "rollback", "action", "proposal"))}
           assert not risky, f"MCP exposes action tools: {risky}"
           print("mcp server imports ok; tools:", sorted(names))
+          PY
+      - name: Assert fleet-over-MCP is clamped read-only (no response path)
+        run: |
+          python - <<'PY'
+          from fleet.mcp_entry import run_mission, ENFORCED_TIER
+          class FakeOrch:
+              def __init__(self): self.got=None
+              def run(self, m): self.got=m; return {"mission_id":m.id,"kind":m.kind,"governance_tier":m.governance_tier,"steps":[],"findings_recorded":0,"proposals":None,"worker_results":{}}
+          f=FakeOrch()
+          spec={"id":"CI","kind":"triage","goal":"g","entities":[{"type":"ip","value":"203.0.113.42"}],"window":{"start":"2026-12-18T14:00:00","end":"2026-12-18T15:00:00"},"indices":["aws-*"],"alert":{"rule_id":"r","severity":"low","data_type":"aws_cloudtrail","entities":[{"type":"ip","value":"203.0.113.42"}],"window":{"start":"2026-12-18T14:00:00","end":"2026-12-18T15:00:00"}},"governance_tier":"propose-response"}
+          out=run_mission(spec, orchestrator=f)
+          assert f.got.governance_tier==ENFORCED_TIER, "mission not clamped"
+          assert out["mcp_governance"]["downgraded"] is True
+          assert out.get("proposals") is None, "MCP mission produced proposals"
+          print("fleet-over-MCP clamp ok: propose-response -> read-only, no proposals")
           PY
 
   demo:
