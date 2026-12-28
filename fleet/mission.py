@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-MISSION_KINDS = frozenset({"triage", "hunt", "respond"})
+MISSION_KINDS = frozenset({"triage", "hunt", "respond", "deception"})
 GOVERNANCE_TIERS = frozenset({"read-only", "propose-response"})
 
 
@@ -31,6 +31,7 @@ class Mission:
     governance_tier: str = "read-only"   # read-only | propose-response
     alert: dict[str, Any] | None = None  # required for triage / respond
     hypothesis: str = ""                 # required for hunt
+    canary: dict[str, Any] | None = None # required for deception
 
     def validate(self) -> "Mission":
         if self.kind not in MISSION_KINDS:
@@ -41,6 +42,8 @@ class Mission:
             raise MissionError(f"a '{self.kind}' mission requires an alert")
         if self.kind == "hunt" and not self.hypothesis.strip():
             raise MissionError("a 'hunt' mission requires a hypothesis")
+        if self.kind == "deception" and not (self.canary and self.canary.get("actor")):
+            raise MissionError("a 'deception' mission requires a canary with an actor")
         if not self.entities:
             raise MissionError("a mission must scope at least one entity")
         return self
@@ -54,7 +57,7 @@ class Mission:
             id=d["id"], kind=d["kind"], goal=d.get("goal", ""),
             entities=list(d["entities"]), window=dict(d["window"]),
             indices=list(d["indices"]), governance_tier=d.get("governance_tier", "read-only"),
-            alert=d.get("alert"), hypothesis=d.get("hypothesis", ""),
+            alert=d.get("alert"), hypothesis=d.get("hypothesis", ""), canary=d.get("canary"),
         ).validate()
 
 

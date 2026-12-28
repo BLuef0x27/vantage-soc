@@ -40,6 +40,7 @@ class Orchestrator:
         hunt_fn: Callable[..., Any] | None = None,
         record_findings_fn: Callable[..., Any] | None = None,
         submit_proposals_fn: Callable[..., Any] | None = None,
+        deception_fn: Callable[..., Any] | None = None,
         follow_on: bool = True,
     ) -> None:
         self._open_case = open_case_fn
@@ -47,6 +48,7 @@ class Orchestrator:
         self._hunt = hunt_fn
         self._record = record_findings_fn
         self._submit = submit_proposals_fn
+        self._deception = deception_fn
         self._follow_on = follow_on
 
     # -- default (production) dependencies, resolved lazily --------------------
@@ -59,6 +61,10 @@ class Orchestrator:
             self._hunt = self._hunt or service.run_hunt
             self._record = self._record or service.record_findings
             self._submit = self._submit or service.submit_proposals
+        if self._deception is None:
+            from analyst import deception  # noqa: PLC0415
+
+            self._deception = deception.run_deception
         if self._open_case is None:
             from agent import vantage_client  # noqa: PLC0415
 
@@ -86,6 +92,8 @@ class Orchestrator:
             self._do_triage(mission, res)
         elif mission.kind == "hunt":
             self._do_hunt(mission, res, mission.hypothesis, trigger="mission")
+        elif mission.kind == "deception":
+            self._do_deception(mission, res)
 
         return res.to_dict()
 
@@ -96,7 +104,21 @@ class Orchestrator:
         res.worker_results["triage"] = result
         res.steps.append({"role": "triage", "disposition": _disposition(result)})
         res.findings_recorded += self._persist_findings(mission.id, result)
+        self._maybe_respond(mission, res, result)
 
+        # Fleet coordination: an escalation deploys a follow-on hunt in-scope.
+        if self._follow_on and _disposition(result) in _ESCALATING:
+            self._do_hunt(mission, res, f"corroborate: {mission.goal}", trigger="escalation")
+
+    def _do_deception(self, mission: Mission, res: MissionResult) -> None:
+        # Deterministic: a canary has no legitimate use, so interaction = compromise.
+        result = self._deception(case_id=mission.id, canary=mission.canary)
+        res.worker_results["deception"] = result
+        res.steps.append({"role": "deception-operator", "disposition": _disposition(result)})
+        res.findings_recorded += self._persist_findings(mission.id, result)
+        self._maybe_respond(mission, res, result)
+
+    def _maybe_respond(self, mission: Mission, res: MissionResult, result: dict[str, Any]) -> None:
         # Responder: only when the tier permits it; the action broker still gates
         # execution on a human (BF4) / a two-person quorum (BF4.1).
         if mission.governance_tier == "propose-response":
@@ -105,10 +127,6 @@ class Orchestrator:
                 res.steps.append({"role": "responder", "proposed": True})
         else:
             res.steps.append({"role": "responder", "withheld": "governance_tier=read-only"})
-
-        # Fleet coordination: an escalation deploys a follow-on hunt in-scope.
-        if self._follow_on and _disposition(result) in _ESCALATING:
-            self._do_hunt(mission, res, f"corroborate: {mission.goal}", trigger="escalation")
 
     def _do_hunt(self, mission: Mission, res: MissionResult, hypothesis: str, *, trigger: str) -> None:
         result = self._hunt(
