@@ -5,6 +5,10 @@
 **An AI-SOC reference architecture: agentic LLM triage (AiSOC) over a forensic Elastic
 evidence lake (SOF-ELK), with the evidence↔model trust boundary as a first-class control.**
 
+<p align="center">
+  <img src="docs/defense-architecture.svg" alt="Vantage governed defensive architecture: sources and the SOF-ELK evidence lake feed a scope/redaction/audit query broker; a fleet of role agents (triage, hunt, deception) reason over a dual graph; a deny-by-default action broker with signed, two-person approval gates every actuator; and a receipts chain binds evidence to finding to approval to action." width="100%">
+</p>
+
 Vantage is a design for safely fusing two open-source projects that solve opposite
 halves of the same problem:
 

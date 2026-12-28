@@ -374,10 +374,42 @@ truth.
 | BF4.1 | Two-person rule: irreversible actions need a quorum of distinct approvers (`VANTAGE_IRREVERSIBLE_QUORUM`, default 2); cockpit shows `N/M` progress | **done** |
 | BF5 | Fleet coordination (`fleet/`): an orchestrator opens the case and deploys role workers by mission kind; governance tier gates the responder; an escalation deploys a follow-on hunt in-scope; results write back through the governed surfaces into the graph | **done** |
 | BF6 | Deception-operator (`analyst/deception.py`): a `deception` mission kind for canary interactions — deterministic (no model), high-fidelity finding with receipts + catalog containment, tier-gated; ties in `artex-detection-kit` canaries | **done** |
+| BF7 | Fleet over MCP (read-only): a `run_mission` MCP tool so another agent can launch investigative missions — clamped to `read-only`, so it never reaches the response path | planned (§8.1) |
+| BF8 | Live SOF-ELK fleet run: the whole stack against real evidence, not fixtures — validation, no new trust surface | planned (§8.1) |
 
 BF1 is intentionally first and smallest: it earns the "two graphs, one audit trail"
 headline from data Vantage *already* produces, with no new write path and no new trust
 surface.
+
+### 8.1 Planned (optional)
+
+Neither is required — the goal ("deploy agents for defensive ops that keep their receipts")
+is met by BF1–BF6. These extend reach and prove the stack on live data.
+
+**BF7 — Fleet over MCP (read-only).** Expose `fleet.orchestrator.Orchestrator.run` as an
+MCP tool (`run_mission`), alongside the existing `query_evidence` / `recall_memory` /
+`triage` / `hunt`, so another agent (AiSOC, Claude, Cursor, Continue) can launch a mission.
+The hard constraint is the one the MCP surface already enforces: it carries **no action
+tools** (CI asserts nothing matching approve / execute / rollback / action / proposal). So
+`run_mission` over MCP is **clamped to `governance_tier: read-only`** — it may open a case
+and deploy the triage / hunt / deception workers and write findings, but the responder is
+always withheld; a mission that asks for `propose-response` is downgraded and the downgrade
+is recorded in the result. Response stays a human-initiated, non-MCP path. CI gains an
+assertion that `run_mission` can never cause a proposal to be submitted. *Shape:* a thin
+wrapper in `mcp_server/` over the orchestrator with the tier clamp; no change to the
+orchestrator, the broker, or the action broker.
+
+**BF8 — Live SOF-ELK fleet run.** Prove the whole stack on real evidence instead of
+fixtures. Bring up the stock SOF-ELK VM (runbook: `docs/m1-sof-elk-attach.md`), point the
+query broker's read-only account at its Elasticsearch, seed CloudTrail, fire a rule, and run
+a mission through the fleet against **live** ES. *Done when:* the mission's pivots, its
+findings (carrying real `audit_id` receipts), its proposed response, and the dual
+graph / cockpit all reflect live data, and every governance seam — scope and redaction in
+the query broker, Ed25519 approver authN and the two-person rule in the action broker —
+holds end-to-end on real evidence. This is a validation / operational milestone with no new
+trust surface; it closes the loop from BF1's mock replay to a live, inspectable run. The lab
+is GPU-poor and CPU-only, so a local model is the floor and a cloud model the thorough path
+(the measured trade-off already recorded in the eval work).
 
 ---
 
