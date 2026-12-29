@@ -52,6 +52,8 @@ jobs:
         run: pytest -q
       - name: Proposal -> approval -> action demo (self-verifying, dry-run)
         run: ./scripts/action_demo.sh
+      - name: Full-fusion receipts-chain demo (evidence -> finding -> approval -> action)
+        run: ./scripts/fusion_demo.sh
       - name: Build the action broker image and import it
         run: |
           docker build -f action_broker/Dockerfile -t vantage-action-broker .
