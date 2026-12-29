@@ -19,7 +19,9 @@ TMP="$(mktemp -d)"
 QB="http://127.0.0.1:8090"; AB="http://127.0.0.1:8091"
 CASE="FUSION-$(date +%H%M%S)"
 # Mock fixture window; override with VANTAGE_WINDOW for a live run.
-W="${VANTAGE_WINDOW:-{\"start\":\"2026-12-18T14:00:00\",\"end\":\"2026-12-18T15:00:00\"}}"
+# (Set in two steps: a brace-containing default inside ${:-...} is mis-parsed.)
+W="${VANTAGE_WINDOW:-}"
+[ -n "$W" ] || W='{"start":"2026-12-18T14:00:00","end":"2026-12-18T15:00:00"}'
 
 export VANTAGE_MOCK="${VANTAGE_MOCK:-1}" VANTAGE_EXECUTOR=dryrun VANTAGE_QUERY_BROKER_URL="$QB"
 export VANTAGE_AUDIT_LOG="$TMP/audit.jsonl" VANTAGE_MEMORY_LOG="$TMP/memory.jsonl"
